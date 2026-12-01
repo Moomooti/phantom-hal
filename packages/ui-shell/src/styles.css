@@ -1,0 +1,46 @@
+/*
+ * ui-shell 임시 스타일. 설계서에 글씨 크기나 색의 값이 없어서 모양만 갖춘 값이다. (requirements.md 열린 질문 8)
+ * 클래스 이름에는 모드 이름을 쓰지 않는다. 키오스크 화면에 설정 이름이 드러나지 않게 하기 위해서다.
+ */
+.ui-shell {
+  --font-size: 1rem;
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  min-height: 100%;
+  font-size: var(--font-size);
+}
+.ui-shell.scale-large { --font-size: 1.5rem; }
+.ui-shell.scale-normal { --font-size: 1rem; }
+
+/* 배치만 다르다: 키오스크는 큰 화면에 목록을 여러 칸으로, 폰은 한 칸으로 */
+.ui-shell.layout-kiosk .items { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; }
+.ui-shell.layout-phone .items { display: grid; grid-template-columns: 1fr; gap: 0.5rem; }
+.ui-shell.is-list .items { display: block; }
+
+.ui-shell header, .ui-shell footer { display: flex; gap: 0.5rem; align-items: center; }
+.ui-shell footer { justify-content: space-between; }
+.ui-shell footer button { flex: 1; }
+.ui-shell button { font-size: inherit; min-height: 2.5em; }
+.ui-shell button.selected { font-weight: bold; }
+.ui-shell button.primary { font-weight: bold; }
+.ui-shell button:disabled { opacity: 0.4; }
+
+/* 가림: 아무것도 보이지 않게 덮는다 */
+.ui-shell.is-covered { background: #000; min-height: 100vh; }
+
+.ui-shell .overlay {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.85);
+  color: #fff;
+}
+.ui-shell .pairing-code { font-size: 3em; letter-spacing: 0.3em; }
+.ui-shell .order-number strong { font-size: 3em; }
+
+/* 사진: 큰 글씨 배율에서는 사진도 크게 보여 준다(설계서: 어르신 모드는 사진 크게). 값은 임시다. */
+.ui-shell .photo { width: 4rem; height: 4rem; object-fit: cover; }
+.ui-shell.scale-large .photo { width: 8rem; height: 8rem; }
