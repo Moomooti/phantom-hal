@@ -98,6 +98,9 @@ export function openSession(
     paymentMethod: null,
     // 시각장애 모드는 키오스크 화면을 기본으로 가린다. 폰의 `setCover`로 바꿀 수 있다.
     cover: init.mode === 'lowVision',
+    pricingError: false,
+    assistantPrompt: null,
+    menuVersion: 0,
   };
   const session: OwnerSession = {
     state,
@@ -173,7 +176,9 @@ export function receiveIntent(
     };
     const result: StepResult = { session: next, outbound: broadcast(next, stateMessage(state)) };
     if (verdict.enteredPaying) result.enteredPaying = true;
-    if (touched && state.cart.length > 0) result.pricingNeeded = { revision: next.cartRevision };
+    // 금액 다시 시도도 계산을 다시 부르게 한다. 장바구니는 그대로이므로 장바구니 번호는 같다.
+    const retry = message.action.kind === 'retryPricing';
+    if ((touched || retry) && state.cart.length > 0) result.pricingNeeded = { revision: next.cartRevision };
     return result;
   }
 
@@ -206,7 +211,16 @@ function judge(
   if (message.baseVersion > state.version) return { ok: false, reason: 'versionAhead' };
   // 화면 가림은 폰에서 온 것만 받는다. 키오스크 화면에서는 바꿀 수 없다.
   if (message.action.kind === 'setCover' && from !== 'phone') return { ok: false, reason: 'notAllowed' };
-  return applyAction(state, session.menu, session.nextLineNumber, message.action, session.phone === 'connected');
+  // 도우미 물음도 폰에서 온 것만 받는다(도우미는 폰에서 돈다). [설계서 보완]
+  if (message.action.kind === 'setAssistantPrompt' && from !== 'phone') return { ok: false, reason: 'notAllowed' };
+  const judged = applyAction(state, session.menu, session.nextLineNumber, message.action, session.phone === 'connected');
+  // [설계서 보완] 키오스크 화면에서 도우미 물음의 보기를 골라 담거나(addItem) 항목 화면으로 가면(navigate) 물음을 지운다.
+  // 폰은 물음이 지워진 것을 보고 그 물음이 풀렸다고 본다. 폰에서 온 것은 폰이 직접 지운다.
+  const answersPrompt = from === 'kiosk' && (message.action.kind === 'addItem' || message.action.kind === 'navigate');
+  if (judged.ok && answersPrompt && judged.state.assistantPrompt !== null) {
+    return { ...judged, state: { ...judged.state, assistantPrompt: null } };
+  }
+  return judged;
 }
 
 /**
@@ -316,19 +330,32 @@ export function applyMenuChange(
 ): StepResult {
   if (session === null) return ENDED;
   const applied = applyMenuChanges(session.state, session.menu, changes);
-  const changed =
-    applied.state.cart !== session.state.cart ||
-    applied.state.paymentStage !== session.state.paymentStage ||
-    applied.state.pricing !== session.state.pricing;
-  const outbound: Outbound[] = broadcast(session, { type: 'menuChanged', changes });
+  // 메뉴 버전은 변경마다 1 오른다. 상태에도 담기므로 언제나 state가 바뀐다. [설계서 보완]
+  const menuVersion = session.state.menuVersion + 1;
+  const outbound: Outbound[] = broadcast(session, { type: 'menuChanged', menuVersion, changes });
   // 금액에 영향을 주었으면(장바구니 항목의 품절이나 가격 변경) 계산하는 중인 결과가 낡았음을 표시한다.
   const cartRevision = applied.affected ? session.cartRevision + 1 : session.cartRevision;
   const pricingNeeded =
     applied.affected && applied.state.cart.length > 0 ? { pricingNeeded: { revision: cartRevision } } : {};
-  if (!changed) return { session: { ...session, menu: applied.menu, cartRevision }, outbound, ...pricingNeeded };
-  const state = bump(applied.state);
+  const state = bump({ ...applied.state, menuVersion });
   const next: OwnerSession = { ...session, menu: applied.menu, state, cartRevision };
   return { session: next, outbound: [...outbound, ...broadcast(next, stateMessage(state))], ...pricingNeeded };
+}
+
+/**
+ * 금액 계산이 실패했거나 제한 시간을 넘겼다(kiosk-runtime이 판단해 부른다). [설계서 보완]
+ * `revision`이 지금 장바구니 번호와 같고 금액이 아직 없을 때만 `pricingError`를 켜고 state를 양쪽에 보낸다.
+ * 그 밖에는 낡은 알림이므로 버린다(`stale`). 이미 켜져 있으면 아무것도 하지 않는다. 활동으로 치지 않는다.
+ */
+export function pricingFailed(session: OwnerSession | null, revision: number, _now: number): StepResult {
+  if (session === null) return ENDED;
+  if (revision !== session.cartRevision || session.state.pricing !== null) {
+    return { session, outbound: [], discarded: 'stale' };
+  }
+  if (session.state.pricingError) return { session, outbound: [] };
+  const state: SessionState = { ...bump(session.state), pricingError: true };
+  const next: OwnerSession = { ...session, state };
+  return { session: next, outbound: broadcast(next, stateMessage(state)) };
 }
 
 /**
@@ -348,7 +375,8 @@ export function applyPricing(
   if (revision !== session.cartRevision) return { session, outbound: [], discarded: 'stale' };
   if (!pricingMatchesCart(session.state.cart, pricing)) return { session, outbound: [], discarded: 'invalid' };
   if (JSON.stringify(session.state.pricing) === JSON.stringify(pricing)) return { session, outbound: [] };
-  const state: SessionState = { ...bump(session.state), pricing: structuredClone(pricing) };
+  // 제한 시간을 넘겨 실패로 표시한 뒤에 늦게 온 결과도 같은 장바구니의 것이면 받아들이고 실패 표시를 끈다.
+  const state: SessionState = { ...bump(session.state), pricing: structuredClone(pricing), pricingError: false };
   const next: OwnerSession = { ...session, state };
   return { session: next, outbound: broadcast(next, stateMessage(state)) };
 }

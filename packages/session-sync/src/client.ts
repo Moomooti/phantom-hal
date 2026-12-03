@@ -20,6 +20,8 @@ export interface ClientSession {
   state: SessionState | null;
   /** `welcome`으로 받은 표준 메뉴. `menuChanged`로 품절·가격 변경을 반영한다. 키오스크 화면은 처음부터 넘겨 받는다. */
   menu: Menu | null;
+  /** 가진 메뉴의 버전. `welcome`으로 받으면 그 상태의 `menuVersion`, `menuChanged`를 반영하면 그 메시지의 번호다. [설계서 보완] */
+  menuVersion: number;
   /** `welcome`으로 받은 재접속 토큰. 폰만 가진다. */
   reconnectToken: string | null;
   ended: boolean;
@@ -31,8 +33,15 @@ export interface ClientSession {
 }
 
 /** 키오스크 화면은 같은 기기의 포트에서 받은 메뉴를 처음부터 넘겨 줄 수 있다(`welcome`은 폰에게만 간다). */
-export function createClient(init: { menu?: Menu | null } = {}): ClientSession {
-  return { state: null, menu: init.menu ?? null, reconnectToken: null, ended: false, endReason: null };
+export function createClient(init: { menu?: Menu | null; menuVersion?: number } = {}): ClientSession {
+  return {
+    state: null,
+    menu: init.menu ?? null,
+    menuVersion: init.menuVersion ?? 0,
+    reconnectToken: null,
+    ended: false,
+    endReason: null,
+  };
 }
 
 /** 더 높은 버전일 때만 새 상태로 바꾼다. 같거나 낮으면 그대로 둔다. */
@@ -60,16 +69,20 @@ export function receive(client: ClientSession, message: SessionMessage): ClientS
         client.menu === null || client.state === null || message.state.version >= client.state.version
           ? message.menu
           : client.menu;
-      return { ...client, state, menu, reconnectToken: message.reconnectToken };
+      const menuVersion = menu === client.menu ? client.menuVersion : message.state.menuVersion;
+      return { ...client, state, menu, menuVersion, reconnectToken: message.reconnectToken };
     }
     case 'state': {
       const state = newerState(client.state, message.state);
       return state === client.state ? client : { ...client, state };
     }
     case 'menuChanged':
-      return client.menu === null ? client : { ...client, menu: updateMenu(client.menu, message.changes) };
+      // 가진 메뉴보다 높은 버전일 때만 반영한다. 지난 버전(순서가 뒤바뀌었거나 중복)은 버린다. [설계서 보완]
+      // 중간 번호를 놓쳤으면 그 변경은 빠진 채 남는다. 상태의 menuVersion이 더 높으면 폰이 다시 붙어 welcome으로 맞춘다.
+      if (client.menu === null || message.menuVersion <= client.menuVersion) return client;
+      return { ...client, menu: updateMenu(client.menu, message.changes), menuVersion: message.menuVersion };
     case 'end':
-      return { state: null, menu: null, reconnectToken: null, ended: true, endReason: message.reason };
+      return { state: null, menu: null, menuVersion: 0, reconnectToken: null, ended: true, endReason: message.reason };
     default:
       return client;
   }
@@ -87,9 +100,10 @@ export function createIntent(client: ClientSession, action: IntentAction): Inten
  */
 export function createJoin(
   client: ClientSession,
-  init: { kioskId: string; mode: Mode; lang: string },
+  init: { kioskId: string; mode: Mode; lang: string; qrCode?: string },
 ): JoinMessage {
   const join: JoinMessage = { type: 'join', kioskId: init.kioskId, mode: init.mode, lang: init.lang };
+  if (init.qrCode !== undefined) join.qrCode = init.qrCode;
   if (client.state !== null) join.lastVersion = client.state.version;
   if (client.reconnectToken !== null) join.reconnectToken = client.reconnectToken;
   return join;

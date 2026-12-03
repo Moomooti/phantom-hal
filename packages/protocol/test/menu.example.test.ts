@@ -19,6 +19,7 @@ describe('표준 메뉴 타입', () => {
     expectTypeOf<MenuItem['imageUrl']>().toEqualTypeOf<string | undefined>();
     expectTypeOf<keyof MenuItem>().toEqualTypeOf<
       | 'id'
+      | 'i18n'
       | 'category'
       | 'name'
       | 'description'

@@ -1,30 +1,108 @@
-# kiosk-runtime 요구사항 (초안: 열린 질문만 있음)
+# kiosk-runtime 요구사항 (apps/kiosk-runtime, apps/relay, apps/phone)
 
-이 Spec은 아직 쓰지 않았다. 다른 Spec에서 넘어온 열린 질문을 잃지 않으려고 먼저 모아 둔다. 요구사항, 설계, 작업은 Spec을 쓸 때 채운다.
+출처: design.md의 "모듈 설계도", "연결과 세션", "화면 동기화", "결제", "AI 도우미", "안전과 개인정보", "사용자 화면과 모드", "해커톤 범위", 끝 절 "Spec 단계에서 바뀐 것", 그리고 `.kiro/specs/{protocol,session-sync,ui-shell,assistant}`의 결정 기록. 설계서를 넘어서는 것은 **[설계서 보완]**, 이 Spec이 구현 방식으로 정한 것은 **[안]**, 임시 숫자는 **[임시]**로 표시했다.
 
-`apps/kiosk-runtime`은 화면 엔진, 상태의 주인, 포트 불러오기, 결제 모듈 호출을 맡는다(design.md "모듈 설계도").
+## 소개
+이 Spec은 세 앱을 다룬다(사용자 결정: 하나의 Spec으로).
+- `apps/kiosk-runtime`: 키오스크 화면 엔진. 포트를 불러 쓰고(포트 호스트), 상태의 주인(session-sync)을 들고, ui-shell을 키오스크 배치로 그린다.
+- `apps/relay`: 중계 서버(Node + ws). 짝을 맺고 메시지를 전달할 뿐이다.
+- `apps/phone`: 폰 앱(모바일 웹). ui-shell 폰 배치와 AI 도우미(assistant)를 쓴다.
+
+## 결정 기록
+
+### 이전 열린 질문 J~P
+| # | 질문 | 결정 | 근거 |
+|---|---|---|---|
+| J | 폰 간편결제 요청을 폰에 넘기는 방법 | 해커톤 범위는 가상 결제다. 가상 결제 포트가 폰 결제도 키오스크 안에서 흉내 내고, 폰은 `paymentMethod`가 `phone`이면 "폰의 간편결제 창에서 결제해 주세요" 안내만 그린다. 실제 요청 전달은 만들지 않는다. **[안]** | 설계서 "해커톤 범위: 실제 결제 연동은 하지 않고 가상 결제로" |
+| K | 결제 성공 뒤 `submitOrder` 실패, 결제 대기 중 세션 종료 | `submitOrder`는 3번까지 다시 부른다 **[임시]**. 그래도 실패하면 실패(`error`)로 알리고 포트 `callStaff`로 직원을 부른다(돈은 나갔을 수 있으므로 사람이 처리). 결제 중에는 "처음으로", "그만"을 받지 않고 시간 초과도 없다(session-sync). **[안]** | 설계서에 없음 |
+| M | `done` 뒤 `end(completed)` 시점 | 주문번호를 10초 **[임시]** 보여 준 뒤 끝낸다. **[안]** | 설계서 "주문번호"만 있음 |
+| N | 호출 순서 | `enteredPaying` → 포트 `startPayment` → 성공이면 `submitOrder` → `applyPaymentResult(true)` → `paymentResult`(주문번호). 실패면 `applyPaymentResult(false)` → `paymentResult`(이유). 상태와 결과 메시지가 함께 나가 두 화면이 같은 결과를 그린다. **[안]** | protocol 결정 12 |
+| O | 세션을 열 때의 값 | 4자리 코드, 재접속 토큰, QR 코드는 `crypto.getRandomValues`로 만든다. 처음 주문 방식은 `dineIn`, 가게가 지원하지 않으면 `takeout`. 메뉴는 키오스크가 포트 `getMenu`를 직접 부른다(사용자 결정). **[안]** | 사용자 답 |
+| P | 버튼 연결 | 키오스크 "처음으로"와 폰 "그만"은 `endSession(cancelled)`, 키오스크의 확인 버튼은 `confirmPairing`, "도와줘"는 포트 `callStaff`. **[안]** | session-sync 결정 |
+
+### 사용자 답 (이번 단계)
+| 내용 | 표시 |
+|---|---|
+| `priceCart`가 늦으면 "계산 중"을 보이고 금액 확인을 막는다(금액이 없으면 session-sync가 막는다). 5초 **[임시]**를 넘으면 실패 안내와 "다시 시도"(`retryPricing`). 늦게 온 결과도 같은 장바구니면 받는다. | [설계서 보완] |
+| 키오스크는 포트 `getMenu`를 직접 부르고(상태의 주인), 키오스크 화면 클라이언트에 메뉴를 넘긴다. | [설계서 보완] |
+| AI 도우미의 후보·되물음은 `SessionState.assistantPrompt`로 두 화면에 보인다. 폰만 바꿀 수 있다. "담을까요?" 확인은 어르신·시각장애 모드에서만 한다. | [설계서 보완] |
+| LLM은 실제 어댑터 1개, `.env`의 `LLM_API_KEY`, `LLM_MODEL`. 키가 없으면 대체 LLM(이름 맞추기)으로 돌아 데모가 멈추지 않는다. | [설계서 보완] |
+| 환율은 설정 파일의 고정 표, 언어 ko·en 필수, 이력은 폰 localStorage에 가게별 10개, 수량 상한 줄당 20 **[임시]**. | [설계서 보완] |
+
+### 이 Spec의 해석
+- QR과 NFC의 구분: 키오스크 화면의 QR 주소에는 한 번 쓰는 코드(`q`)가 있고, NFC 태그 주소에는 없다. 폰은 `join.qrCode`에 담아 보내고, 코드가 지금 화면의 것과 같으면 QR 연결(확인됨), 아니면 NFC 연결(4자리 확인)이다. QR 코드는 쓰이면 바로, 또 60초마다 **[임시]** 바뀐다. **[설계서 보완]** (protocol `join.qrCode`)
+- "쉬운 화면"은 폰 없이 키오스크 버튼으로 연다. 모드는 protocol의 `easy`(화면은 어르신 모드와 같다).
+- 키오스크 화면의 "말로 주문"은 비활성이다(도우미는 폰에서 돈다). **[안]**
+- 키오스크 화면은 가게 언어의 메뉴 이름을 그리고, 고정 문구만 세션 언어(ko, en)로 바꾼다. 번역은 폰의 도우미가 한다. **[안]** (열린 질문 1)
+- 폰 화면의 모드·언어 선택은 폰에만 보이고 키오스크로는 `join`의 값으로만 간다.
+
+## 요구사항
+
+### 1. 앱 경계
+1. 세 앱은 `packages/*`를 가져다 쓴다. 실행 중에 도는 패키지는 protocol만 바라본다는 규칙은 패키지의 것이고, 앱은 여러 패키지를 쓴다(설계서 "앱은 패키지를 쓰고").
+2. relay는 protocol과 session-sync(`parseSessionMessage`)만 쓴다. kiosk-runtime은 protocol, session-sync, ui-shell을, phone은 protocol, session-sync, ui-shell, assistant를 쓴다.
+3. 엔진(상태와 흐름)은 브라우저와 Node 양쪽에서 도는 순수 TypeScript로 두고, 시간·난수·통신은 주입한다. 그래서 Node에서 시험한다. **[안]**
+
+### 2. 중계 서버 (apps/relay)
+1. 키오스크는 `/kiosk?id=<kioskId>`, 폰은 `/phone?kiosk=<kioskId>`로 WebSocket을 연다. **[안]**
+2. 짝 맺기와 전달만 한다. 상태를 들지 않고, 주문·카드 정보·메시지 내용을 저장하거나 기록(로그)하지 않는다. 로그에는 연결 수와 메시지 종류만 남긴다. (설계서 "중계 서버: 짝을 맺고 전달할 뿐", safety.md)
+3. 폰에서 온 것은 `join`, `intent`, `end`만, 키오스크에서 폰으로는 `welcome`, `state`, `menuChanged`, `paymentResult`, `end`만 전달한다. 모양 검사(`parseSessionMessage`)를 통과하지 못하면 버린다. 한 메시지는 64KB **[임시]** 이하.
+4. 키오스크당 폰 하나: 키오스크가 `welcome`을 보낸 연결만 그 키오스크의 폰이다. 다른 폰 연결의 `intent`는 키오스크로 보내지 않는다. 두 번째 폰의 `join`은 키오스크가 `end(busy)`로 답하고 relay가 그 연결을 닫는다. (PCT 6번)
+5. 같은 id의 키오스크가 이미 붙어 있으면 새 키오스크 연결을 거부한다. 키오스크가 없으면 폰 연결을 닫는다.
+6. 키오스크와 relay 사이에는 연결 번호를 붙인 틀(`fromPhone`, `phoneClosed`, `toPhone`, `closePhone`)을 쓴다. 폰은 틀 없이 세션 메시지만 주고받는다. **[안]**
+
+### 3. 키오스크 화면 엔진 (apps/kiosk-runtime)
+1. 시작할 때 포트 `getMenu`로 메뉴를 받고 `onMenuChange`를 듣는다. 세션이 없을 때 온 변경도 메뉴에 반영한다.
+2. 세션이 없으면 시작 화면: 가게 이름, QR(폰 주소와 한 번 쓰는 코드), "쉬운 화면" 버튼. 모드 이름이나 이전 손님의 정보는 없다.
+3. 폰의 `join`(토큰 없음)이 오면 세션을 연다. QR 코드가 맞으면 확인됨, 아니면 4자리 숫자 확인 대기다. 키오스크 화면에 숫자와 "폰의 숫자와 같으면 누르세요" 버튼이 뜨고, 누르면 `confirmPairing`.
+4. "쉬운 화면" 버튼은 폰 없이(`via: 'kiosk'`, 모드 `easy`) 세션을 연다.
+5. 키오스크 화면 조작은 키오스크 화면 클라이언트의 intent로 주인에게 간다. 폰 연결의 intent, 재접속, 끊김은 session-sync 함수로 처리한다.
+6. 1초마다 `tick`을 부른다. 3분 **[임시]** 무입력이면 묻고(30초 **[임시]**), 답이 없으면 끝낸다.
+7. 금액: `pricingNeeded`가 오면 포트 `priceCart`를 부르고 결과를 `applyPricing`으로 넘긴다. 5초 **[임시]** 안에 오지 않거나 실패하면 `pricingFailed`. 기다리는 동안에도 다른 입력을 처리한다.
+8. 결제: 결정 N의 순서로 포트를 부른다. 결제 수단은 `phone` → `payOnPhone`, `terminal` → `payAtTerminal`. `submitOrder`는 결정 K. 결제 결과는 두 화면에 `paymentResult`로 간다.
+9. `done`이 되면 10초 **[임시]** 뒤 `end(completed)`.
+10. 세션이 끝나면 모드, 언어, 장바구니, 결제 결과, 폰 연결 번호를 모두 버리고 시작 화면으로 돌아간다. 폰 연결은 `end`를 보낸 뒤 닫는다. (safety.md "끝나면 지운다")
+11. 결제 중에는 "처음으로"와 폰의 `end`를 받지 않는다(결정 K).
+12. "도와줘"는 포트 `callStaff`.
+
+### 4. 가상 결제 포트 (apps/kiosk-runtime)
+1. 포트 6개 함수를 흉내 낸다: 하루카페 메뉴, 금액 계산(가격 + 옵션 차액 × 수량, 할인 0), 주문번호(`A-001`부터), 결제(지연 뒤 성공 또는 실패 이유), 품절·가격 변경 알림, 직원 호출.
+2. 데모 조절: 다음 결제 결과(성공, `declined`, `cancelled`, `timeout`, `error`), 금액 계산 지연과 실패, 품절 바꾸기, `submitOrder` 실패. 키오스크 화면에 `?demo=1`일 때만 조절판이 보인다. **[안]**
+3. 카드 정보와 개인정보를 만들지도 담지도 않는다.
+
+### 5. 폰 앱 (apps/phone)
+1. QR·NFC 주소(`?k=<kioskId>&q=<qrCode>`)로 열린다. 처음 화면에서 모드(어르신, 시각장애, 여행자)와 언어(ko, en)를 고르고 relay에 붙어 `join`을 보낸다. 쉬운 화면 모드는 폰에 없다.
+2. 받은 상태를 ui-shell 폰 배치로 그린다. 연결이 끊기면 다시 붙어 토큰으로 `join`한다. `end(expired)`면 첫 화면, `busy`면 "다른 손님이 쓰는 중" 안내.
+3. "그만"은 `end(cancelled)`를 보내고 첫 화면으로 간다.
+4. "말로 주문": 브라우저 음성 인식으로 말을 글로 바꾼다. 없으면 글로 입력한다. 글은 assistant `orderFromText`로 제안이 된다.
+   - 준비된 줄: 어르신·시각장애 모드는 "담을까요?"(폰에서만)를 물은 뒤, 그 밖에는 바로 `addItem`을 보낸다.
+   - 되물음·후보: `promptFor`로 `setAssistantPrompt`를 보내 두 화면에 보인다. 폰에서 보기를 누르거나 말로 답하면 `resolvePending`/`answerPending`, 다 정해지면 `addItem`을 보내고 물음을 지운다(`null`).
+   - 알아듣지 못함, 메뉴에 없음, 품절, 수량 틀림, 이력 없음은 폰에만 안내한다.
+5. LLM: 폰 앱의 서버(Vite 개발·미리보기 서버)가 `.env`의 `LLM_API_KEY`, `LLM_MODEL`로 실제 LLM을 부른다(`/api/llm`). 키는 브라우저로 가지 않는다. 키가 없거나 서버가 실패하면 대체 LLM(assistant `createKeywordLlm`)을 쓴다. **[안]**
+6. 여행자 모드: 메뉴를 내 언어로 번역해(`translateMenu`) 그리고, 설정 파일의 고정 환율 표로 가격을 함께 표시한다(`createPriceConverter`). 주문은 원래 id로 간다.
+7. 이력: 결제 성공(`paymentResult` 성공)이면 그 장바구니를 폰 localStorage에 가게별 10개까지 남긴다. 가게 열쇠는 키오스크 id다. **[안]** "저번과 같은 걸로"에 쓴다.
+8. 화면 가리기 버튼(`setCover`), 결제 수단 고르기는 ui-shell이 그린다.
+
+### 6. 검증
+1. 엔진·relay·폰 컨트롤러는 vitest로 시험한다. 시간은 가짜 시계로 돌린다.
+2. 끝에서 끝: Node에서 실제 relay(ws), 키오스크 엔진, 폰 컨트롤러를 붙여 연결, 연결 확인, 말로 주문, 결제, 끝내기를 확인한다.
+3. 속성 기반 테스트(fast-check, 300번): 무작위 조작 열(폰·키오스크 입력, 끊김, 시간 흐름, 결제 결과)에도 끝나면 키오스크 엔진과 폰의 상태가 같고(PCT 9), 세션이 끝나면 엔진에 지난 세션의 모드·언어·장바구니가 남지 않는다.
 
 ## 열린 질문
+1. 키오스크 화면의 메뉴 번역: 여행자 모드에서 키오스크 화면도 "내 언어로 바뀜"(설계서)인데, 번역은 폰의 도우미가 한다. 키오스크 화면은 지금 고정 문구만 바꾼다. 폰이 번역한 메뉴를 키오스크로 보내려면 protocol 변경(메뉴 글 메시지)이나 키오스크의 번역이 필요하다.
+2. 키오스크 화면에서 도우미 물음의 보기를 누르는 것: 지금은 보여 주기만 한다(물음을 바꾸는 intent는 폰 전용). 키오스크에서도 고르게 하려면 새 intent가 필요하다.
+3. Playwright 두 화면 테스트: 브라우저 내려받기가 필요해 이번에는 Node 끝에서 끝 테스트로 대신했다.
+4. 실제 LLM 회사: `LLM_API_KEY`, `LLM_MODEL`만 정해져 있어 OpenAI 호환 Chat Completions(`https://api.openai.com/v1/chat/completions`, JSON 답)로 정했다. 다른 회사면 주소를 바꿔야 한다. **[안]**
+5. `menuChanged`의 중간 번호를 놓친 폰: 높은 번호만 반영하므로 놓친 변경은 빠진 채 남는다. 상태의 `menuVersion`이 가진 메뉴보다 높으면 폰이 다시 붙어 `welcome`으로 맞춘다. **[안]**
 
-### protocol Spec에서 옮겨 온 질문 (결정 12에서 나옴)
-J. 폰 간편결제에서 결제 요청(폰이 간편결제 창을 띄우는 데 필요한 내용)을 폰에 어떻게 넘길지. 포트 `startPayment`가 결제가 끝난 뒤의 결과(`PaymentOutcome`)만 돌려주므로, 결제가 끝나기 전에 폰에 요청을 보내는 길이 포트 층 함수 6개와 세션 메시지 7개 어디에도 없다. 해커톤 범위는 가상 결제이므로 급하지 않다.
+## 사용자 답 반영 (pct·porter 단계)
+위 열린 질문 1, 2는 풀렸고 J~P와 나머지 [안]은 모두 확정이다(사용자 결정).
 
-K. 결제 성공 뒤 `submitOrder`가 실패할 때의 처리, 그리고 카드 단말기를 기다리는 중에 세션이 끝날 때의 처리. 오류 표현이 설계서에 없다. 돈이 이미 나갔는데 주문이 POS에 없는 경우를 어떻게 다룰지 정해야 한다.
+| 내용 | 표시 |
+|---|---|
+| 키오스크 메뉴 번역(열린 질문 1): 표준 메뉴 항목의 `i18n`으로 키오스크·폰 모두 세션 언어의 이름을 쓴다. 없으면 가게 언어. | [설계서 보완] |
+| 키오스크에서 보기 고르기(열린 질문 2): 새 intent 없이 `KioskEngine.assistantChoice(id)`가 키오스크 화면의 `addItem`으로 담는다. 필수 옵션이 모자라 그대로 담을 수 없으면 그 항목 화면으로 간다(`navigate`). 어느 쪽이든 물음이 지워지고, 폰은 그 물음이 풀린 것으로 보고 다음 물음이나 담기로 넘어간다. | [설계서 보완] (항목 화면으로 가는 것은 [안]) |
+| 키오스크는 데모 카페(`kiosks/cafe`의 가상 POS + `ports/cafe`)로 뜬다. 데모 조절판도 카페 POS를 조절한다. `src/ports/virtual.ts`는 엔진 테스트용으로 남긴다. | [안] |
+| 영화관 키오스크는 범위에서 뺐다. | [범위 축소] |
 
-### session-sync Spec에서 옮겨 온 질문
-M. `done` 뒤 `end`(`completed`)를 언제 보낼지. 두 화면에 주문번호를 얼마나 보여 준 뒤 키오스크가 원래 화면으로 돌아가는지. session-sync는 `endSession(session, 'completed')`를 제공할 뿐이고 시점은 정하지 않는다. `done` 뒤에는 session-sync가 모든 intent를 폐기한다.
-N. session-sync의 `enteredPaying` 신호를 받고 포트 `startPayment`를 부르는 순서, 결과에 따라 `applyPaymentResult`, `submitOrder`, `paymentResult` 메시지를 보내는 순서. 설계서와 결정 12에 흐름은 있으나 호출 순서(결과 반영 먼저인지 `submitOrder` 먼저인지)는 정해지지 않았다.
-O. 세션을 열 때 필요한 값의 출처: 4자리 코드, 재접속 토큰, 포트의 메뉴. session-sync는 이 값들을 만들지 않고 호출하는 쪽에서 받는다(생성 방법과 안전한 난수는 kiosk-runtime이 정한다). **처음 주문 방식(`orderType`)의 기본값**도 여기서 정한다. session-sync의 `openSession`은 `orderType`을 필수로 받고 기본값을 두지 않는다. 가게가 지원하지 않는 방식(`capabilities`에 없음)을 기본값으로 쓸 수 없다는 점도 함께 확인해야 한다.
-P. 키오스크 앞 사람이 "처음으로"를 눌렀을 때, 폰의 "그만"을 받았을 때 `endSession(…, 'cancelled')`를 부르는 연결, 확인 버튼을 눌렀을 때 `confirmPairing`을 부르는 연결.
-
-### ui-shell 답(protocol 결정 19~23)에서 나온 질문
-Q. 포트 `priceCart`가 실패하거나 오래 걸릴 때. session-sync가 `pricingNeeded`를 돌려주면 kiosk-runtime이 `priceCart`를 부르고 `applyPricing(session, pricing, revision, now)`로 넘긴다. 실패하면 금액이 계속 비어 있어 화면에는 "금액을 확인하는 중"이 남고 금액 확인을 할 수 없다. 다시 부를지, 몇 번, 언제 직원 호출을 안내할지 정하지 않았다.
-R. 키오스크 화면 클라이언트가 메뉴를 받는 길. 폰은 `welcome`으로 메뉴를 받지만 키오스크 화면은 `welcome`을 받지 않는다. 같은 기기 안이므로 포트 `getMenu`의 결과를 `createClient({ menu })`로 넘기고 `menuChanged`로 고치는 것을 안으로 둔다. 번역한 메뉴를 넘기는 시점(언어가 바뀔 때)도 정해야 한다.
-
-### 이미 정해진 규칙 (Spec을 쓸 때 요구사항으로 옮긴다)
-- session-sync의 결과에 `pricingNeeded`가 있으면 포트 `priceCart`를 부르고 결과를 `applyPricing`으로 넘긴다. 결과를 기다리지 않고 다음 intent를 처리해도 된다(늦게 온 결과는 session-sync가 `revision`으로 버린다).
-- 포트 `startPayment`에 넘기는 결제 수단은 세션 상태 `paymentMethod`에서 바꾼다: `phone` → `payOnPhone`, `terminal` → `payAtTerminal`.
-- `welcome`의 `menu`는 포트 `getMenu`의 결과에 품절·가격 변경을 반영한 것이다(session-sync의 주인 메뉴).
-- `startPayment`의 결과가 성공일 때만 `submitOrder`를 부른다(protocol 결정 12, PCT 5번).
-- 그다음 `paymentResult`를 양쪽에 보낸다. 성공이면 `submitOrder`가 돌려준 주문번호와 함께, 실패이면 주문번호 없이 이유 코드(`declined`, `cancelled`, `timeout`, `error`)를 담아 보낸다(결정 12, 13). 포트가 PG 원문 메시지를 이 4가지 코드로 바꿔 돌려준다.
-- 세션이 끝나면 키오스크는 내 모드·언어·장바구니를 모두 지우고 원래 화면으로 돌아간다(safety.md).
+남은 열린 질문: 3(Playwright), 4(실제 LLM 회사).

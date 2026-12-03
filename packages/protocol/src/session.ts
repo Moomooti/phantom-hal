@@ -130,6 +130,48 @@ export interface SessionState {
   paymentMethod: PayMethod | null;
   /** 키오스크 화면을 가릴지. 시각장애 모드는 처음부터 가린다. 폰의 `setCover`로 바꾼다. 연결 확인이 끝난 뒤에만 적용한다. */
   cover: boolean;
+  /**
+   * 금액 계산이 실패했거나 제한 시간(키오스크가 정함)을 넘겼는지. 참이면 두 화면이 실패 안내와 "다시 시도"를 보인다.
+   * 다시 계산을 시작하면(`retryPricing`, 장바구니 변경) 거짓으로 돌아간다. [설계서 보완]
+   */
+  pricingError: boolean;
+  /** AI 도우미의 되물음·후보. 두 화면에 함께 보인다. 폰의 `setAssistantPrompt`로만 바뀐다. [설계서 보완] */
+  assistantPrompt: AssistantPrompt | null;
+  /** 메뉴 버전. 키오스크가 품절·가격 변경을 반영할 때마다 1 올린다. `menuChanged`도 같은 번호를 담는다. [설계서 보완] */
+  menuVersion: number;
+}
+
+/** 장바구니 한 줄의 수량 상한(임시 값). [설계서 보완] */
+export const MAX_LINE_QUANTITY = 20;
+/** 도우미 물음 글의 최대 길이(임시 값). [설계서 보완] */
+export const ASSISTANT_PROMPT_TEXT_MAX = 200;
+/** 도우미 물음 보기의 최대 개수(임시 값). [설계서 보완] */
+export const ASSISTANT_PROMPT_CHOICES_MAX = 10;
+
+/**
+ * AI 도우미가 두 화면에 보이는 물음. [설계서 보완] (설계서: "모호하면 후보 2~3개를 두 화면에 보여 줍니다")
+ * - `ask`: 필수 옵션 되물음. `choiceIds`는 옵션 id들이다.
+ * - `choices`: 모호할 때의 후보. `choiceIds`는 항목 id들이다.
+ * 키오스크는 `choiceIds`가 메뉴에 있는 id인지 검사한다. `text`는 화면에 보일 물음 글이다.
+ */
+export interface AssistantPrompt {
+  kind: 'ask' | 'choices';
+  text: string;
+  choiceIds: string[];
+  /**
+   * [설계서 보완] 보기를 키오스크 화면에서 골랐을 때 담을 내용. 키오스크는 이것과 고른 보기로 `addItem`을 만든다.
+   * - `ask`: 담으려는 항목(`itemId`)과 묻는 그룹(`groupId`), 그때까지 고른 옵션, 수량.
+   * - `choices`: `itemId`와 `groupId`는 `null`이고, 고른 항목에 맞는 옵션과 수량만 쓴다.
+   */
+  base: AssistantPromptBase;
+}
+
+/** [설계서 보완] 도우미 물음의 담을 내용. */
+export interface AssistantPromptBase {
+  itemId: string | null;
+  groupId: string | null;
+  selections: Selections;
+  quantity: number;
 }
 
 /** 품절·가격 변경. 포트의 `onMenuChange`도 같은 타입을 쓴다. */
@@ -145,6 +187,8 @@ export type MenuChange =
  *   `amount`는 `confirmAmount`와 맞는 것이다. 맞지 않으면 그 intent를 버린다. 금액 확인(`amount`)은 결제 수단
  *   (`method`)을 함께 보내고, 금액(`pricing`)이 아직 없으면 버린다.
  * - `setCover`는 키오스크 화면 가림을 켜고 끈다. 폰에서 온 것만 받는다.
+ * - `setAssistantPrompt`는 도우미 물음을 보이거나 지운다. 폰에서 온 것만 받고, 보기 id가 메뉴에 없으면 버린다.
+ * - `retryPricing`은 금액 계산을 다시 시작한다. 금액이 없고 장바구니가 비어 있지 않을 때만 받는다.
  * - `checkout`은 결제 단계를 `null`에서 `confirmCart`로 올린다. 포트 함수 `startPayment`와 헷갈리지
  *   않도록 이름을 다르게 했다.
  * - `setQuantity`의 수량이 0이면 해당 줄을 장바구니에서 뺀다.
@@ -160,6 +204,8 @@ export type IntentAction =
   | { kind: 'confirm'; stage: 'cart' } // 장바구니 확인
   | { kind: 'confirm'; stage: 'amount'; method: PayMethod } // 금액 확인과 결제 수단 선택
   | { kind: 'setCover'; on: boolean } // 키오스크 화면 가리기. 폰에서 온 것만 받는다
+  | { kind: 'setAssistantPrompt'; prompt: AssistantPrompt | null } // [설계서 보완] 도우미 물음 보이기·지우기. 폰에서 온 것만 받는다
+  | { kind: 'retryPricing' } // [설계서 보완] 금액 계산 다시 시도
   | { kind: 'checkout' }; // 결제 시작
 
 /**
@@ -176,6 +222,11 @@ export interface JoinMessage {
   lang: string;
   lastVersion?: number;
   reconnectToken?: string;
+  /**
+   * [설계서 보완] 키오스크 화면 QR에 담긴 한 번 쓰는 코드. 맞으면 QR 연결(현장에 있음)로 보고 연결 확인을 건너뛴다.
+   * 없거나 맞지 않으면 NFC 연결로 보고 4자리 숫자 확인을 한다. 화면 QR은 매번 바뀐다(설계서).
+   */
+  qrCode?: string;
 }
 
 /**
@@ -214,6 +265,8 @@ export interface StateMessage {
 /** 키오스크 → 양쪽. 품절·가격 변경. */
 export interface MenuChangedMessage {
   type: 'menuChanged';
+  /** [설계서 보완] 이 변경을 반영한 뒤의 메뉴 버전(`SessionState.menuVersion`). 받은 쪽은 가진 것보다 높을 때만 반영한다. */
+  menuVersion: number;
   changes: MenuChange[];
 }
 

@@ -1,0 +1,23 @@
+{
+  "name": "@phantom-hal/port-cafe",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "test": "vitest run --passWithNoTests",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@phantom-hal/protocol": "workspace:*"
+  },
+  "devDependencies": {
+    "@phantom-hal/kiosk-cafe": "workspace:*",
+    "@phantom-hal/pct": "workspace:*",
+    "@types/node": "^22.20.7",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2"
+  }
+}

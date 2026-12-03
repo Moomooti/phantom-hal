@@ -1,4 +1,5 @@
 import type { IntentAction, Menu, MenuItem, Selections } from '@phantom-hal/protocol';
+import { MAX_LINE_QUANTITY } from '@phantom-hal/protocol';
 import { isRecord, own } from './read';
 
 /** 이 패키지가 내보내는 유일한 intent. */
@@ -9,9 +10,9 @@ export function findItem(menu: Menu, itemId: string): MenuItem | undefined {
   return menu.items.find((item) => item.id === itemId);
 }
 
-/** 수량이 1 이상의 안전한 정수인지. */
+/** 수량이 1 이상, 줄당 상한(`MAX_LINE_QUANTITY`, 임시 값 20) 이하의 정수인지. */
 export function quantityValid(quantity: unknown): quantity is number {
-  return typeof quantity === 'number' && Number.isSafeInteger(quantity) && quantity >= 1;
+  return typeof quantity === 'number' && Number.isSafeInteger(quantity) && quantity >= 1 && quantity <= MAX_LINE_QUANTITY;
 }
 
 /**

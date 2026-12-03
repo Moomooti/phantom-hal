@@ -1,0 +1,326 @@
+{
+  "store": {
+    "name": "버거하우스 강남점",
+    "currency": "KRW",
+    "lang": "ko"
+  },
+  "capabilities": [
+    "dineIn",
+    "takeout",
+    "payAtTerminal",
+    "payOnPhone"
+  ],
+  "categories": [
+    {
+      "id": "BG",
+      "name": "버거"
+    },
+    {
+      "id": "SD",
+      "name": "사이드"
+    },
+    {
+      "id": "DR",
+      "name": "음료"
+    }
+  ],
+  "items": [
+    {
+      "id": "B001",
+      "category": "BG",
+      "name": "클래식 버거",
+      "description": "소고기 패티와 체다 치즈",
+      "price": 6500,
+      "allergens": [
+        "밀",
+        "우유",
+        "대두",
+        "소고기"
+      ],
+      "soldOut": false,
+      "optionGroups": [
+        {
+          "id": "SET",
+          "name": "구성",
+          "min": 1,
+          "max": 1,
+          "options": [
+            {
+              "id": "SINGLE",
+              "name": "단품",
+              "priceDelta": 0
+            },
+            {
+              "id": "COMBO",
+              "name": "세트",
+              "priceDelta": 2500
+            }
+          ]
+        },
+        {
+          "id": "TOP",
+          "name": "토핑 추가",
+          "min": 0,
+          "max": 2,
+          "options": [
+            {
+              "id": "BACON",
+              "name": "베이컨",
+              "priceDelta": 1000
+            },
+            {
+              "id": "EGG",
+              "name": "계란",
+              "priceDelta": 800
+            },
+            {
+              "id": "CHEESE",
+              "name": "치즈",
+              "priceDelta": 500
+            }
+          ]
+        }
+      ],
+      "i18n": {
+        "en": {
+          "name": "Classic Burger",
+          "description": "Beef patty with cheddar cheese"
+        }
+      }
+    },
+    {
+      "id": "B002",
+      "category": "BG",
+      "name": "치킨 버거",
+      "description": "바삭한 닭다리살 패티",
+      "price": 6000,
+      "allergens": [
+        "밀",
+        "대두",
+        "닭고기",
+        "달걀"
+      ],
+      "soldOut": false,
+      "optionGroups": [
+        {
+          "id": "SET",
+          "name": "구성",
+          "min": 1,
+          "max": 1,
+          "options": [
+            {
+              "id": "SINGLE",
+              "name": "단품",
+              "priceDelta": 0
+            },
+            {
+              "id": "COMBO",
+              "name": "세트",
+              "priceDelta": 2500
+            }
+          ]
+        },
+        {
+          "id": "SPICE",
+          "name": "맵기",
+          "min": 1,
+          "max": 1,
+          "options": [
+            {
+              "id": "MILD",
+              "name": "순한 맛",
+              "priceDelta": 0
+            },
+            {
+              "id": "HOT",
+              "name": "매운 맛",
+              "priceDelta": 0
+            }
+          ]
+        }
+      ],
+      "i18n": {
+        "en": {
+          "name": "Chicken Burger",
+          "description": "Crispy chicken thigh patty"
+        }
+      }
+    },
+    {
+      "id": "B003",
+      "category": "BG",
+      "name": "새우 버거",
+      "description": "통새우 패티",
+      "price": 6800,
+      "allergens": [
+        "밀",
+        "새우",
+        "달걀"
+      ],
+      "soldOut": true,
+      "optionGroups": [
+        {
+          "id": "SET",
+          "name": "구성",
+          "min": 1,
+          "max": 1,
+          "options": [
+            {
+              "id": "SINGLE",
+              "name": "단품",
+              "priceDelta": 0
+            },
+            {
+              "id": "COMBO",
+              "name": "세트",
+              "priceDelta": 2500
+            }
+          ]
+        }
+      ],
+      "i18n": {
+        "en": {
+          "name": "Shrimp Burger",
+          "description": "Whole shrimp patty"
+        }
+      }
+    },
+    {
+      "id": "S001",
+      "category": "SD",
+      "name": "감자튀김",
+      "description": "",
+      "price": 2500,
+      "allergens": [],
+      "soldOut": false,
+      "optionGroups": [
+        {
+          "id": "SIZE",
+          "name": "크기",
+          "min": 1,
+          "max": 1,
+          "options": [
+            {
+              "id": "R",
+              "name": "보통",
+              "priceDelta": 0
+            },
+            {
+              "id": "L",
+              "name": "큰 것",
+              "priceDelta": 700
+            }
+          ]
+        }
+      ],
+      "i18n": {
+        "en": {
+          "name": "French Fries"
+        }
+      }
+    },
+    {
+      "id": "S002",
+      "category": "SD",
+      "name": "치즈스틱",
+      "description": "모짜렐라 치즈스틱 2개",
+      "price": 3000,
+      "allergens": [
+        "밀",
+        "우유"
+      ],
+      "soldOut": false,
+      "optionGroups": [],
+      "i18n": {
+        "en": {
+          "name": "Cheese Sticks",
+          "description": "Two mozzarella sticks"
+        }
+      }
+    },
+    {
+      "id": "D001",
+      "category": "DR",
+      "name": "콜라",
+      "description": "",
+      "price": 2000,
+      "allergens": [],
+      "soldOut": false,
+      "optionGroups": [
+        {
+          "id": "ICE",
+          "name": "얼음",
+          "min": 1,
+          "max": 1,
+          "options": [
+            {
+              "id": "ICE",
+              "name": "얼음 많이",
+              "priceDelta": 0
+            },
+            {
+              "id": "NOICE",
+              "name": "얼음 빼고",
+              "priceDelta": 0
+            }
+          ]
+        }
+      ],
+      "i18n": {
+        "en": {
+          "name": "Cola"
+        }
+      }
+    },
+    {
+      "id": "D002",
+      "category": "DR",
+      "name": "제로 콜라",
+      "description": "",
+      "price": 2000,
+      "allergens": [],
+      "soldOut": false,
+      "optionGroups": [
+        {
+          "id": "ICE",
+          "name": "얼음",
+          "min": 1,
+          "max": 1,
+          "options": [
+            {
+              "id": "ICE",
+              "name": "얼음 많이",
+              "priceDelta": 0
+            },
+            {
+              "id": "NOICE",
+              "name": "얼음 빼고",
+              "priceDelta": 0
+            }
+          ]
+        }
+      ],
+      "i18n": {
+        "en": {
+          "name": "Zero Cola"
+        }
+      }
+    },
+    {
+      "id": "D003",
+      "category": "DR",
+      "name": "오렌지 주스",
+      "description": "오렌지 100%",
+      "price": 3000,
+      "allergens": [],
+      "soldOut": false,
+      "optionGroups": [],
+      "i18n": {
+        "en": {
+          "name": "Orange Juice",
+          "description": "100% orange"
+        }
+      }
+    }
+  ]
+}

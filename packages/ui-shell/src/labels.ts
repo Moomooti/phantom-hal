@@ -62,6 +62,9 @@ export interface Labels {
   idlePrompt: string;
   idleContinue: string;
   idleEnd: string;
+  // 금액 계산 실패 [설계서 보완]
+  pricingFailed: string;
+  retryPricing: string;
 }
 
 export const DEFAULT_LABELS: Labels = {
@@ -116,7 +119,74 @@ export const DEFAULT_LABELS: Labels = {
   idlePrompt: '계속 하시겠어요?',
   idleContinue: '계속할게요',
   idleEnd: '그만할래요',
+  pricingFailed: '금액을 계산하지 못했어요',
+  retryPricing: '다시 시도',
 };
+
+/**
+ * 영어 문구(임시 문구). 사용자 결정으로 언어는 ko, en이 필수다. [설계서 보완]
+ * 설계서 문구의 영어는 설계서에 없어 임시로 옮겼다.
+ */
+export const EN_LABELS: Labels = {
+  cart: 'My order',
+  voiceOrder: 'Order by voice',
+  help: 'Help',
+  endKiosk: 'Start over',
+  endPhone: 'Stop',
+  allCategories: 'All',
+  soldOut: 'Sold out',
+  prevPage: 'Previous',
+  nextPage: 'Next',
+  back: 'Back',
+  required: 'Please choose',
+  quantity: 'Quantity',
+  add: 'Add',
+  allergens: 'Allergens',
+  emptyCart: 'Nothing added yet',
+  total: 'Total',
+  amountChecking: 'Checking the amount',
+  remove: 'Remove',
+  orderTypeTitle: 'Order type',
+  dineIn: 'For here',
+  takeout: 'To go',
+  checkout: 'Pay',
+  confirmCartTitle: 'Is this your order?',
+  confirmCartYes: 'Yes',
+  confirmAmountTitle: 'Amount to pay',
+  payTerminal: 'Pay by card',
+  payPhone: 'Pay on my phone',
+  reselect: 'Change order',
+  coverOn: 'Hide screen',
+  coverOff: 'Show screen',
+  paying: 'Paying',
+  payingTerminal: 'Tap your card on the reader below the screen',
+  payingPhone: 'Please pay in the payment window on your phone',
+  successTitle: 'Your order is complete',
+  orderNumber: 'Order number',
+  orderNumberWaiting: 'Getting your order number',
+  failureTitle: 'Payment failed',
+  retry: 'Try payment again',
+  toMenu: 'Back to menu',
+  failureReasons: {
+    declined: 'The card was declined',
+    cancelled: 'The payment was cancelled',
+    timeout: 'The payment timed out',
+    error: 'Something went wrong with the payment',
+  },
+  pairingTitle: 'Check the number on your phone',
+  pairingButton: 'Press if it matches the number on the phone',
+  pairingPhoneHint: 'Press the button on the kiosk screen',
+  idlePrompt: 'Do you want to continue?',
+  idleContinue: 'Continue',
+  idleEnd: 'Stop',
+  pricingFailed: 'We could not calculate the amount',
+  retryPricing: 'Try again',
+};
+
+/** 언어 이름으로 문구를 고른다. `en`으로 시작하면 영어, 그 밖에는 한국어 기본값이다. [안] */
+export function labelsFor(lang: string): Labels {
+  return lang.toLowerCase().startsWith('en') ? EN_LABELS : DEFAULT_LABELS;
+}
 
 /** 기본 문구 위에 호출한 쪽이 바꾼 문구를 덮어쓴다. */
 export function resolveLabels(overrides: Partial<Labels> | undefined): Labels {

@@ -1,0 +1,40 @@
+{
+  "name": "@phantom-hal/kiosk-runtime",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host",
+    "build": "vite build",
+    "preview": "vite preview --host",
+    "test": "vitest run --passWithNoTests",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@phantom-hal/kiosk-cafe": "workspace:*",
+    "@phantom-hal/port-burger": "workspace:*",
+    "@phantom-hal/port-cafe": "workspace:*",
+    "@phantom-hal/protocol": "workspace:*",
+    "@phantom-hal/session-sync": "workspace:*",
+    "@phantom-hal/ui-shell": "workspace:*",
+    "qrcode": "^1.5.4",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  },
+  "devDependencies": {
+    "@phantom-hal/assistant": "workspace:*",
+    "@phantom-hal/relay": "workspace:*",
+    "@phantom-hal/phone": "workspace:*",
+    "@types/node": "^22.20.7",
+    "@types/qrcode": "^1.5.5",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "@types/ws": "^8.5.12",
+    "@vitejs/plugin-react": "^5.0.0",
+    "fast-check": "^4.11.0",
+    "typescript": "^7.0.2",
+    "vite": "^7.0.0",
+    "vitest": "^5.1.2",
+    "ws": "^8.18.0"
+  }
+}

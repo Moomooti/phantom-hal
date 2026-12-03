@@ -1,0 +1,9 @@
+PRD_CD,PRD_NM,PRD_NM_EN,CAT_CD,CAT_NM,CAT_NM_EN,SALE_PRC,SOLD_OUT_YN,PRD_DESC,PRD_DESC_EN,ALLERGY
+B001,클래식 버거,Classic Burger,BG,버거,Burgers,6500,N,소고기 패티와 체다 치즈,Beef patty with cheddar cheese,밀|우유|대두|소고기
+B002,치킨 버거,Chicken Burger,BG,버거,Burgers,6000,N,바삭한 닭다리살 패티,Crispy chicken thigh patty,밀|대두|닭고기|달걀
+B003,새우 버거,Shrimp Burger,BG,버거,Burgers,6800,Y,통새우 패티,Whole shrimp patty,밀|새우|달걀
+S001,감자튀김,French Fries,SD,사이드,Sides,2500,N,,,
+S002,치즈스틱,Cheese Sticks,SD,사이드,Sides,3000,N,모짜렐라 치즈스틱 2개,Two mozzarella sticks,밀|우유
+D001,콜라,Cola,DR,음료,Drinks,2000,N,,,
+D002,제로 콜라,Zero Cola,DR,음료,Drinks,2000,N,,,
+D003,오렌지 주스,Orange Juice,DR,음료,Drinks,3000,N,오렌지 100%,100% orange,

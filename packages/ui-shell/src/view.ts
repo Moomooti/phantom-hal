@@ -13,6 +13,7 @@ import type {
   Selections,
   SessionState,
 } from '@phantom-hal/protocol';
+import { itemDescription, itemName, MAX_LINE_QUANTITY } from '@phantom-hal/protocol';
 import { type Labels, resolveLabels } from './labels';
 import { formatMoney } from './money';
 
@@ -55,7 +56,22 @@ export type CallbackName = 'confirmPairing' | 'end' | 'voiceOrder' | 'help';
 export type Command =
   | { type: 'intent'; action: IntentAction }
   | { type: 'callback'; name: CallbackName }
-  | { type: 'local'; change: LocalChange };
+  | { type: 'local'; change: LocalChange }
+  /** 폰에서 도우미 물음의 보기를 골랐다. 폰 앱(도우미)이 받아 처리한다. intent가 아니다. [설계서 보완] */
+  | { type: 'choice'; id: string };
+
+/** 도우미 물음(두 화면에 함께 보인다). 키오스크 화면의 보기는 보여 주기만 하고 누를 수 없다. [설계서 보완] */
+export interface AssistantPanel {
+  kind: 'ask' | 'choices';
+  text: string;
+  choices: { id: string; name: string; button: Button | null }[];
+}
+
+/** 금액 계산이 실패했을 때의 안내와 "다시 시도". [설계서 보완] */
+export interface PricingErrorView {
+  text: string;
+  retry: Button;
+}
 
 export interface Button {
   /** 같은 화면 안에서 겹치지 않는 키. */
@@ -178,6 +194,7 @@ export type Content =
       total: Money | null;
       amountChecking: boolean;
       amountCheckingText: string;
+      pricingError: PricingErrorView | null;
       orderTypeTitle: string;
       orderTypes: OrderTypeChoice[];
       checkout: Button;
@@ -190,6 +207,7 @@ export type Content =
       total: Money | null;
       amountChecking: boolean;
       amountCheckingText: string;
+      pricingError: PricingErrorView | null;
       /** 가게가 지원하는 결제 수단마다 하나. 금액이 없으면 모두 비활성이다. */
       pay: PayChoice[];
       back: Button;
@@ -228,6 +246,8 @@ export interface ShellView {
   footer: Button[];
   /** 시간 초과를 묻는 중. */
   overlay: Overlay | null;
+  /** 도우미 물음. 없으면 `null`. */
+  assistant: AssistantPanel | null;
 }
 
 export interface ShellInput {
@@ -238,7 +258,7 @@ export interface ShellInput {
   labels?: Partial<Labels>;
   convertPrice?: (amount: number) => string | null;
   /** 어떤 콜백을 쓸 수 있는지. 없으면 그 버튼은 비활성이다. */
-  available: { confirmPairing: boolean; end: boolean; voiceOrder: boolean; help: boolean };
+  available: { confirmPairing: boolean; end: boolean; voiceOrder: boolean; help: boolean; assistantChoice?: boolean };
   ui: LocalUi;
 }
 
@@ -364,6 +384,7 @@ export function buildView(input: ShellInput): ShellView {
       cover: null,
       footer: [],
       overlay: null,
+      assistant: null,
       content: {
         kind: 'pairing',
         title: labels.pairingTitle,
@@ -381,7 +402,16 @@ export function buildView(input: ShellInput): ShellView {
   // 가림은 세션 상태(`cover`)가 정한다. 시각장애 모드는 처음부터 가리고, 폰의 `setCover`로 바꾼다.
   const covered = layout === 'kiosk' && state.cover;
   if (covered) {
-    return { ...base, title: null, header: null, cover: null, footer: [], overlay: null, content: { kind: 'covered' } };
+    return {
+      ...base,
+      title: null,
+      header: null,
+      cover: null,
+      footer: [],
+      overlay: null,
+      assistant: null,
+      content: { kind: 'covered' },
+    };
   }
 
   const stage = state.paymentStage;
@@ -408,16 +438,24 @@ export function buildView(input: ShellInput): ShellView {
     return {
       lineId: line.lineId,
       itemId: line.itemId,
-      name: item?.name ?? line.itemId,
+      name: item === undefined ? line.itemId : itemName(item, state.lang),
       optionNames,
       quantity: line.quantity,
       amount: priced === undefined ? null : money(priced.amount),
       discount: priced === undefined || priced.discount === 0 ? null : money(priced.discount),
       minus: withControls ? intentButton(`line:${line.lineId}:minus`, '−', set(line.quantity - 1), line.quantity < 1) : null,
-      plus: withControls ? intentButton(`line:${line.lineId}:plus`, '+', set(line.quantity + 1)) : null,
+      plus: withControls
+        ? intentButton(`line:${line.lineId}:plus`, '+', set(line.quantity + 1), line.quantity >= MAX_LINE_QUANTITY)
+        : null,
       remove: withControls ? intentButton(`line:${line.lineId}:remove`, labels.remove, set(0)) : null,
     };
   };
+
+  // 금액 계산 실패: 안내와 "다시 시도"(retryPricing). 장바구니가 있고 금액이 없을 때만. [설계서 보완]
+  const pricingErrorView: PricingErrorView | null =
+    state.pricingError && state.pricing === null && state.cart.length > 0
+      ? { text: labels.pricingFailed, retry: intentButton('pricing:retry', labels.retryPricing, { kind: 'retryPricing' }) }
+      : null;
 
   // 3. 결제 단계
   let content: Content;
@@ -435,8 +473,9 @@ export function buildView(input: ShellInput): ShellView {
       title: labels.confirmAmountTitle,
       lines: state.cart.map((line) => lineView(line, false)),
       total,
-      amountChecking: total === null,
+      amountChecking: total === null && !state.pricingError,
       amountCheckingText: labels.amountChecking,
+      pricingError: pricingErrorView,
       // 금액을 보지 않고 확인하게 하지 않는다. 가게가 지원하는 결제 수단마다 버튼을 둔다.
       // 폰이 없는 모드(`easy`)에는 폰 결제가 없다.
       pay: (['terminal', 'phone'] as const)
@@ -503,8 +542,9 @@ export function buildView(input: ShellInput): ShellView {
       lines: state.cart.map((line) => lineView(line, true)),
       emptyText: state.cart.length === 0 ? labels.emptyCart : null,
       total,
-      amountChecking: state.cart.length > 0 && total === null,
+      amountChecking: state.cart.length > 0 && total === null && !state.pricingError,
       amountCheckingText: labels.amountChecking,
+      pricingError: pricingErrorView,
       orderTypeTitle: labels.orderTypeTitle,
       orderTypes,
       checkout: intentButton('cart:checkout', labels.checkout, { kind: 'checkout' }, state.cart.length === 0),
@@ -542,8 +582,8 @@ export function buildView(input: ShellInput): ShellView {
         kind: 'item',
         item: {
           id: item.id,
-          name: item.name,
-          description: item.description,
+          name: itemName(item, state.lang),
+          description: itemDescription(item, state.lang),
           allergens: [...item.allergens],
           imageUrl: safeImageUrl(item.imageUrl),
           price: money(item.price),
@@ -556,11 +596,12 @@ export function buildView(input: ShellInput): ShellView {
             { kind: 'setDraftQuantity', itemId: item.id, quantity: draft.quantity - 1 },
             draft.quantity <= 1,
           ),
-          quantityUp: localButton('draft:plus', '+', {
-            kind: 'setDraftQuantity',
-            itemId: item.id,
-            quantity: draft.quantity + 1,
-          }),
+          quantityUp: localButton(
+            'draft:plus',
+            '+',
+            { kind: 'setDraftQuantity', itemId: item.id, quantity: draft.quantity + 1 },
+            draft.quantity >= MAX_LINE_QUANTITY,
+          ),
           add: intentButton(
             'item:add',
             labels.add,
@@ -601,16 +642,16 @@ export function buildView(input: ShellInput): ShellView {
           const price = money(candidate.price);
           return {
             id: candidate.id,
-            name: candidate.name,
+            name: itemName(candidate, state.lang),
             price,
             soldOut: candidate.soldOut,
             imageUrl: safeImageUrl(candidate.imageUrl),
-            accessibleName: [candidate.name, price.text, candidate.soldOut ? labels.soldOut : null]
+            accessibleName: [itemName(candidate, state.lang), price.text, candidate.soldOut ? labels.soldOut : null]
               .filter((part): part is string => part !== null)
               .join(', '),
             button: intentButton(
               `item:${candidate.id}`,
-              candidate.name,
+              itemName(candidate, state.lang),
               { kind: 'navigate', screen: { categoryId: candidate.category, itemId: candidate.id } },
               candidate.soldOut,
             ),
@@ -645,8 +686,40 @@ export function buildView(input: ShellInput): ShellView {
           end: callbackButton('idle:end', labels.idleEnd, 'end', available.end),
         };
 
+  // 도우미 물음: 보기 이름은 메뉴에서 찾는다(번역된 메뉴면 번역된 이름). 폰에서만 누를 수 있다.
+  const prompt = state.assistantPrompt;
+  const assistant: AssistantPanel | null =
+    prompt === null
+      ? null
+      : {
+          kind: prompt.kind,
+          text: prompt.text,
+          choices: prompt.choiceIds.map((id) => {
+            // 후보는 항목 이름(세션 언어), 되물음은 물음의 항목·그룹에 있는 옵션 이름.
+            const askedGroup =
+              prompt.kind === 'ask'
+                ? findItem(prompt.base.itemId ?? '')?.optionGroups.find((group) => group.id === prompt.base.groupId)
+                : undefined;
+            const found = prompt.kind === 'choices' ? findItem(id) : undefined;
+            const name =
+              prompt.kind === 'choices'
+                ? found === undefined
+                  ? undefined
+                  : itemName(found, state.lang)
+                : askedGroup?.options.find((option) => option.id === id)?.name;
+            // [설계서 보완] 두 화면 모두 보기를 누를 수 있다(호출한 쪽이 onAssistantChoice를 줄 때). 키오스크는 addItem으로 담는다.
+            const usable = available.assistantChoice === true;
+            return {
+              id,
+              name: name ?? id,
+              button: { id: `assistant:${id}`, label: name ?? id, command: usable ? { type: 'choice', id } : null, disabled: !usable },
+            };
+          }),
+        };
+
   return {
     ...base,
+    assistant,
     title: menu.store.name,
     header: available.end
       ? callbackButton('header:end', layout === 'kiosk' ? labels.endKiosk : labels.endPhone, 'end', true)

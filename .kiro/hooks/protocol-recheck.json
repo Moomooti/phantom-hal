@@ -1,0 +1,16 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "훅 ② protocol이 바뀌면 모든 포트 PCT + 전체 테스트",
+      "description": "packages/protocol 아래 파일이 저장되면 모든 포트(ports/*)에 PCT 9개를 돌리고 전체 테스트를 다시 돌려 요약을 에이전트에 넘긴다.",
+      "trigger": "PostFileSave",
+      "matcher": "(^|[\\\\/])packages[\\\\/]protocol[\\\\/]",
+      "action": {
+        "type": "command",
+        "command": "pnpm -s recheck"
+      },
+      "timeout": 900
+    }
+  ]
+}

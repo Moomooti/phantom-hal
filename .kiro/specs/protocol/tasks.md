@@ -65,3 +65,9 @@
   - [x] 11.5 intent에 `setCover`(`{ on }`)를, 세션 상태에 `cover: boolean`을 더한다. _요구사항 2.4, 2.19, 3.15_
   - [x] 11.6 타입 테스트를 맞춘다: intent 8개, 결제 수단 2개, 세션 상태 필드 12개, 금액 확인의 `method` 누락이 타입 오류, `welcome`의 `menu`. (`test/session.types.test.ts`, `test/port.types.test.ts`)
   - [x] 11.7 `pnpm typecheck`와 `pnpm test`를 통과시킨다. (74개 테스트)
+
+
+- [x] 12. kiosk-runtime 단계의 사용자 답 (결정 24~28)
+  - [x] 12.1 `AssistantPrompt`, 세션 상태 `assistantPrompt`·`pricingError`·`menuVersion`, intent `setAssistantPrompt`·`retryPricing`, `menuChanged.menuVersion`, `join.qrCode`, 상한 상수를 더한다.
+  - [x] 12.2 타입 테스트(`test/session.types.test.ts`, `test/session.answers.types.test.ts`).
+  - [x] 12.3 `pnpm typecheck`와 `pnpm test`를 통과시킨다. (77개 테스트)

@@ -1,5 +1,6 @@
 import { describe, expect, expectTypeOf, it } from 'vitest';
 import type {
+  AssistantPrompt,
   CartLine,
   EndMessage,
   IdlePrompt,
@@ -50,6 +51,8 @@ function describeAction(action: IntentAction): string {
     case 'setQuantity':
     case 'setOrderType':
     case 'setCover':
+    case 'setAssistantPrompt':
+    case 'retryPricing':
     case 'confirm':
     case 'checkout':
       return action.kind;
@@ -73,6 +76,9 @@ const sampleState: SessionState = {
   pricing: null,
   paymentMethod: null,
   cover: false,
+  pricingError: false,
+  assistantPrompt: null,
+  menuVersion: 0,
 };
 
 const sampleMenu: Menu = {
@@ -99,7 +105,7 @@ describe('세션 층 타입: 집합이 정확히 설계와 같다', () => {
     >();
   });
 
-  it('intent 동작은 8개이고 setOrderType, setCover, checkout이 있고 startPayment는 없다', () => {
+  it('intent 동작은 10개이고 setOrderType, setCover, checkout이 있고 startPayment는 없다', () => {
     expectTypeOf<IntentAction['kind']>().toEqualTypeOf<
       | 'navigate'
       | 'addItem'
@@ -107,6 +113,8 @@ describe('세션 층 타입: 집합이 정확히 설계와 같다', () => {
       | 'setQuantity'
       | 'setOrderType'
       | 'setCover'
+      | 'setAssistantPrompt'
+      | 'retryPricing'
       | 'confirm'
       | 'checkout'
     >();
@@ -152,7 +160,13 @@ describe('세션 층 타입: 집합이 정확히 설계와 같다', () => {
       | 'pricing'
       | 'paymentMethod'
       | 'cover'
+      | 'pricingError'
+      | 'assistantPrompt'
+      | 'menuVersion'
     >();
+    expectTypeOf<SessionState['assistantPrompt']>().toEqualTypeOf<AssistantPrompt | null>();
+    expectTypeOf<keyof AssistantPrompt>().toEqualTypeOf<'kind' | 'text' | 'choiceIds' | 'base'>();
+    expectTypeOf<AssistantPrompt['kind']>().toEqualTypeOf<'ask' | 'choices'>();
     expectTypeOf<SessionState['pricing']>().toEqualTypeOf<PricedCart | null>();
     expectTypeOf<SessionState['paymentMethod']>().toEqualTypeOf<PayMethod | null>();
     expectTypeOf<SessionState['cover']>().toEqualTypeOf<boolean>();
@@ -163,7 +177,7 @@ describe('세션 층 타입: 집합이 정확히 설계와 같다', () => {
 
   it('메시지마다 설계서와 결정 기록의 내용만 담는다', () => {
     expectTypeOf<keyof JoinMessage>().toEqualTypeOf<
-      'type' | 'kioskId' | 'mode' | 'lang' | 'lastVersion' | 'reconnectToken'
+      'type' | 'kioskId' | 'mode' | 'lang' | 'lastVersion' | 'reconnectToken' | 'qrCode'
     >();
     // welcome에는 4자리 코드 전용 필드가 없다. 코드는 state.pairing으로 간다.
     expectTypeOf<keyof WelcomeMessage>().toEqualTypeOf<
@@ -171,7 +185,7 @@ describe('세션 층 타입: 집합이 정확히 설계와 같다', () => {
     >();
     expectTypeOf<keyof IntentMessage>().toEqualTypeOf<'type' | 'baseVersion' | 'action'>();
     expectTypeOf<keyof StateMessage>().toEqualTypeOf<'type' | 'state'>();
-    expectTypeOf<keyof MenuChangedMessage>().toEqualTypeOf<'type' | 'changes'>();
+    expectTypeOf<keyof MenuChangedMessage>().toEqualTypeOf<'type' | 'menuVersion' | 'changes'>();
     expectTypeOf<keyof EndMessage>().toEqualTypeOf<'type' | 'reason'>();
   });
 
@@ -303,7 +317,7 @@ describe('세션 층 메시지 예시', () => {
       },
       { type: 'intent', baseVersion: 3, action: { kind: 'setQuantity', lineId: cartLine.lineId, quantity: 0 } },
       { type: 'state', state: { ...sampleState, version: 4, pairing: { status: 'confirmed' } } },
-      { type: 'menuChanged', changes: [{ kind: 'soldOut', itemId: 'americano', soldOut: true }] },
+      { type: 'menuChanged', menuVersion: 1, changes: [{ kind: 'soldOut', itemId: 'americano', soldOut: true }] },
       { type: 'paymentResult', success: true, orderNumber: 'A-17' },
       { type: 'end', reason: 'expired' },
     ];

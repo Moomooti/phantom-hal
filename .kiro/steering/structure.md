@@ -12,10 +12,11 @@ phantom-hal/
 ├── packages/assistant/      # AI 도우미 (apps/phone이 가져다 씀)
 ├── packages/porter/         # AI 포트 생성기
 ├── packages/pct/            # 포트 적합성 검사
+├── packages/secret-scan/    # 민감 정보 패턴 검사 (Hook 4, 개발 시점)
 ├── apps/kiosk-runtime/      # 키오스크 화면 엔진 + 포트 호스트
 ├── apps/phone/              # 폰 앱 (모바일 웹) + AI 도우미
 ├── apps/relay/              # 중계 서버
-├── kiosks/cafe/ burger/ cinema/  # 데모용 가상 키오스크와 가상 POS
+├── kiosks/cafe/             # 데모용 가상 키오스크와 가상 POS (버거는 vendors/burger 자료만, 영화관은 범위 축소)
 ├── vendors/                 # POS 자료 넣는 곳 (훅 트리거)
 ├── ports/                   # 검사를 통과한 포트
 └── LICENSE                  # MIT
@@ -36,7 +37,7 @@ phantom-hal/
 | ports/<POS> | protocol |
 | apps/phone | ui-shell, session-sync, assistant |
 | apps/relay | session-sync |
-| apps/kiosk-runtime | ui-shell, session-sync, ports |
+| apps/kiosk-runtime | ui-shell, session-sync, ports (데모 POS는 kiosks/) |
 | packages/porter | protocol, pct |
 | packages/pct | protocol, ui-shell, session-sync |
 

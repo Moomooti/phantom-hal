@@ -44,3 +44,10 @@
 - 후보와 되물음을 키오스크 화면에도 보이는 것, 담기 전 "담을까요?" 확인(질문 8).
 - `addItem` 말고의 intent(질문 2).
 - 이력 저장소 구현(질문 6, `apps/phone`). 이 패키지는 인터페이스만 둔다.
+
+
+- [x] 9. kiosk-runtime 단계의 사용자 답
+  - [x] 9.1 수량 상한 20, 대체 LLM(`src/keyword.ts`), 실제 LLM에 보낼 글(`buildPrompt`), 두 화면 물음(`promptFor`, `src/prompt.ts`).
+  - [x] 9.2 예시 테스트(`test/answers.example.test.ts`)와 대체 LLM 속성(`test/keyword.property.test.ts`, 300번: 어떤 문장이든 안전한 addItem과 메뉴의 보기만).
+  - [x] 9.3 버그를 넣어 확인: 수량 상한 제거.
+  - [x] 9.4 `pnpm typecheck`와 `pnpm test`를 통과시킨다. (71개 테스트)

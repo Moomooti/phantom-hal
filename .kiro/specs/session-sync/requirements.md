@@ -240,3 +240,24 @@ H. **`menuChanged`의 순서와 손실.** `menuChanged`에는 버전이 없다. 
 I. **포트 `priceCart`를 비동기로 부르는 것.** session-sync는 `revision`이 다른 결과를 버리므로 kiosk-runtime은 결과를 기다리지 않고 다음 intent를 처리해도 된다. 계산이 실패하거나 오래 걸릴 때 화면에 무엇을 보일지(지금은 "금액 확인 중")와 다시 부를지는 kiosk-runtime의 열린 질문이다.
 
 kiosk-runtime Spec으로 넘긴 것: `done` 뒤 `end`(`completed`)를 언제 보낼지, 호출 순서, 세션을 열 때 필요한 값의 출처와 처음 주문 방식의 기본값. `.kiro/specs/kiosk-runtime/requirements.md`에 있다.
+
+
+## 사용자 답 반영 (kiosk-runtime 단계)
+이 절이 위의 요구사항보다 우선한다. protocol 결정 24~28을 따른다.
+
+| 내용 | 표시 |
+|---|---|
+| `setAssistantPrompt`는 폰에서 온 것만 받는다(키오스크 화면이면 `notAllowed`). 보기는 `choices`면 품절이 아닌 항목 id, `ask`면 메뉴의 어느 그룹에든 있는 옵션 id여야 하고, 글은 1~200자, 보기는 1~10개, 중복 없음. 어기면 `invalid`. 보이기는 결제 전 단계에서만(`stageMismatch`), 지우기(`null`)는 언제든. `checkout`이 물음을 지운다. | [설계서 보완] |
+| `pricingFailed(session, revision, now)`: 지금 장바구니 번호이고 금액이 없을 때만 `pricingError`를 켠다(아니면 `stale`). 활동이 아니다. `retryPricing`은 실패 표시가 켜져 있고 금액이 없으며 장바구니가 있을 때만 받고(아니면 `invalid`, 결제 중·끝난 뒤는 `stageMismatch`), 표시를 끄고 같은 장바구니 번호로 `pricingNeeded`를 돌려준다. 장바구니 변경과 `applyPricing`도 실패 표시를 끈다(늦게 온 결과도 같은 장바구니면 받는다). | [설계서 보완] |
+| 메뉴 변경마다 `menuVersion`이 1 오르고 `menuChanged`가 같은 번호를 담는다. 상태에도 담기므로 메뉴 변경은 언제나 `state`를 보낸다(이전 9.3, 9.5의 "`menuChanged`만 보낸다"를 바꾼다). 클라이언트는 가진 메뉴 버전보다 높은 `menuChanged`만 반영한다. | [설계서 보완] |
+| `addItem`과 `setQuantity`의 수량은 20 이하 **[임시]**. 넘으면 `invalid`. | [설계서 보완] |
+| `updateMenu`, `pricingFailed`, `assistantPromptValid`를 내보낸다. 클라이언트에 `menuVersion`, `createClient({ menu, menuVersion })`, `createJoin(…, { qrCode })`. | [안] |
+| 열린 질문 H(`menuChanged` 순서)는 이것으로 풀렸다. 중간 번호를 놓친 폰은 상태의 `menuVersion`이 더 높은 것을 보고 다시 붙는다(kiosk-runtime). | |
+
+## 사용자 답 반영 (pct·porter 단계)
+| 내용 | 표시 |
+|---|---|
+| 도우미 물음의 검사가 `base`까지 본다. 되물음: 항목이 메뉴에 있고 품절이 아니며, 묻는 그룹이 그 항목에 있고, 보기는 그 그룹의 옵션, 고른 옵션은 그 항목의 다른 그룹 것이고 `max` 이하, 수량 1~20. 후보: `itemId`·`groupId`는 `null`, 보기는 품절이 아닌 항목, 고른 옵션은 후보 중 어느 항목에든 있는 것. 어기면 `invalid`. | [설계서 보완] |
+| 키오스크 화면에서 온 `addItem`·`navigate`가 반영되면 도우미 물음을 지운다(새 intent 없음). 폰에서 온 것은 폰이 직접 지운다. | [설계서 보완] |
+| `addItemFromChoice(menu, prompt, id)`: 키오스크 화면에서 고른 보기로 담을 `addItem`(그대로 담을 수 없으면 `null`). `itemScreenForChoice`: 그때 보낼 항목 화면. 보기에 없는 id는 둘 다 `null`. | [안] |
+| 모양 검사가 항목의 `i18n`과 물음의 `base`를 받는다. | [설계서 보완] |

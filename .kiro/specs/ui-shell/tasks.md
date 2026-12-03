@@ -56,3 +56,10 @@
 
 ## 구현하지 않은 것
 - `lowVision`의 "말하기 우선", 두 화면의 장바구니 보기와 옵션 고르기 맞춤: 결정 9, 6, 14에 따라 하지 않는다.
+
+
+- [x] 8. kiosk-runtime 단계의 사용자 답
+  - [x] 8.1 도우미 물음 패널(`AssistantPanel`, `choice` 명령, `onAssistantChoice`), 금액 실패(`PricingErrorView`, `retryPricing`), 수량 상한, `EN_LABELS`·`labelsFor`, 스타일.
+  - [x] 8.2 예시 테스트(`test/view.answers.test.ts`), 무작위 입력과 U8 허용 글 갱신.
+  - [x] 8.3 버그를 넣어 확인: 키오스크·콜백 없는 폰에서도 보기를 누를 수 있게 함.
+  - [x] 8.4 `pnpm typecheck`와 `pnpm test`를 통과시킨다. (122개 테스트)

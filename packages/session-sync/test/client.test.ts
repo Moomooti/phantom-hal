@@ -23,7 +23,14 @@ const welcomeMessage = (version: number, token = 'tok'): SessionMessage => ({
 
 describe('클라이언트', () => {
   it('처음에는 상태도 토큰도 없다', () => {
-    expect(createClient()).toEqual({ state: null, menu: null, reconnectToken: null, ended: false, endReason: null });
+    expect(createClient()).toEqual({
+      state: null,
+      menu: null,
+      menuVersion: 0,
+      reconnectToken: null,
+      ended: false,
+      endReason: null,
+    });
   });
 
   it('welcome을 받으면 상태와 재접속 토큰을 가진다', () => {
@@ -53,7 +60,14 @@ describe('클라이언트', () => {
   it('end를 받으면 상태와 토큰을 비우고, 이후 메시지를 모두 무시한다', () => {
     let client = receive(createClient(), welcomeMessage(2));
     client = receive(client, { type: 'end', reason: 'cancelled' });
-    expect(client).toEqual({ state: null, menu: null, reconnectToken: null, ended: true, endReason: 'cancelled' });
+    expect(client).toEqual({
+      state: null,
+      menu: null,
+      menuVersion: 0,
+      reconnectToken: null,
+      ended: true,
+      endReason: 'cancelled',
+    });
     // 늦게 도착한 지난 세션의 state가 되살아나지 않는다.
     expect(receive(client, stateMessage(9))).toBe(client);
     expect(receive(client, welcomeMessage(9))).toBe(client);
@@ -76,7 +90,7 @@ describe('클라이언트', () => {
     const others: SessionMessage[] = [
       { type: 'join', kioskId: 'k', mode: 'senior', lang: 'ko' },
       { type: 'intent', baseVersion: 1, action: { kind: 'checkout' } },
-      { type: 'menuChanged', changes: [{ kind: 'soldOut', itemId: 'a', soldOut: true }] },
+      { type: 'menuChanged', menuVersion: 1, changes: [{ kind: 'soldOut', itemId: 'a', soldOut: true }] },
       { type: 'paymentResult', success: true, orderNumber: 'A-1' },
     ];
     for (const message of others) expect(receive(client, message)).toBe(client);

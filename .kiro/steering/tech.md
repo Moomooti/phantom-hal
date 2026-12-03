@@ -45,7 +45,16 @@
 
 ## 프로토콜
 - 세션 층 메시지 7개: `join`, `welcome`, `intent`, `state`, `menuChanged`, `paymentResult`, `end`. 연결 확인용 메시지는 따로 없다.
-- intent 동작 8가지: `navigate`(화면 이동), `addItem`(항목 담기), `changeOption`(옵션 바꾸기), `setQuantity`(수량 바꾸기, 0이면 줄을 뺌), `setOrderType`(주문 방식 바꾸기), `confirm`(`stage`: `cart`, 또는 `amount`와 결제 수단 `method`: `phone`/`terminal`), `checkout`(결제 시작), `setCover`(키오스크 화면 가리기, 폰에서 온 것만 받음).
+- intent 동작 10가지: `navigate`(화면 이동), `addItem`(항목 담기), `changeOption`(옵션 바꾸기), `setQuantity`(수량 바꾸기, 0이면 줄을 뺌, 줄당 20까지), `setOrderType`(주문 방식 바꾸기), `confirm`(`stage`: `cart`, 또는 `amount`와 결제 수단 `method`: `phone`/`terminal`), `checkout`(결제 시작), `setCover`(키오스크 화면 가리기, 폰에서 온 것만 받음), `setAssistantPrompt`(도우미의 되물음·후보를 두 화면에 보이기, 폰에서 온 것만 받음), `retryPricing`(금액 계산 다시 시도).
+- 세션 상태에는 금액 계산 실패(`pricingError`), 도우미 물음(`assistantPrompt`), 메뉴 버전(`menuVersion`)도 있다. `menuChanged`도 메뉴 버전을 담고, 받은 쪽은 높은 버전만 반영한다.
+- 키오스크 앱(`apps/kiosk-runtime`): 엔진(`KioskEngine`)이 포트 `getMenu`를 직접 부르고 session-sync 주인을 든다. 금액 계산은 5초(임시)를 넘으면 실패로 알린다. QR 주소에는 한 번 쓰는 코드(`join.qrCode`)가 있고 맞으면 연결 확인을 건너뛴다. 해커톤 범위의 포트는 가상 결제 포트다.
+- 중계 서버(`apps/relay`): Node + ws. `/kiosk?id=`, `/phone?kiosk=`. 키오스크와는 연결 번호를 붙인 틀로 주고받는다. 키오스크가 `welcome`을 보낸 폰 하나만 intent를 보낼 수 있다.
+- 폰 앱(`apps/phone`): 실제 LLM은 폰 앱 서버(Vite 미들웨어 `/api/llm`)가 `.env`의 `LLM_API_KEY`, `LLM_MODEL`로 부른다. 키는 브라우저로 가지 않는다. 키가 없으면 대체 LLM(메뉴 이름 맞추기). 환율은 `rates.json`의 고정 표, 언어는 ko·en, 이력은 localStorage에 가게별 10개.
+- 검사와 포트 생성: `pnpm pct <포트 폴더>`(예: `pnpm pct ports/cafe` → "HAL Ready: 9/9"), `pnpm porter <자료 폴더>`(매핑 초안, POS 흉내내기, 어댑터 뼈대를 `ports/<이름>/`에 만들고 PCT를 돌림. 어댑터를 채우는 AI는 Kiro 훅). 포트 폴더에는 어댑터 `src/index.ts`와 검사 대상 `pct.ts`(`pctTarget`: 어댑터 + POS 흉내내기)가 있다.
+- 표준 메뉴 항목은 선택 필드 `i18n: { [lang]: { name?, description? } }`를 가질 수 있다. 화면과 도우미는 세션 언어의 값을 쓰고 없으면 가게 언어(`itemName`, `itemDescription`).
+- 도우미 물음(`assistantPrompt`)은 `base`(담을 항목·그룹·옵션·수량)를 담는다. 키오스크 화면에서 보기를 고르면 키오스크가 `addItem`으로 담고, 키오스크의 `addItem`·`navigate`가 물음을 지운다.
+- 데모 키오스크는 카페(`kiosks/cafe` 가상 POS + `ports/cafe`)다. 버거는 자료(`vendors/burger`)만 있고 포트는 훅 시연에서 만든다. 영화관은 범위에서 뺐다.
+- 실행: `pnpm relay`, `pnpm kiosk`(5173, `?demo=1`이면 데모 조절판), `pnpm phone`(5174). 폰 앱의 Vite는 `--configLoader runner`로 돈다(설정이 워크스페이스 TypeScript 패키지를 쓰기 때문).
 - 금액: 키오스크가 장바구니가 바뀔 때마다 포트 `priceCart`로 계산해 세션 상태 `pricing`에 담아 양쪽에 보낸다. session-sync는 `pricingNeeded { revision }`으로 계산이 필요함을 알리고 `applyPricing`으로 결과를 받는다(장바구니가 그사이 바뀌었으면 버림). 금액이 없으면 금액 확인을 받지 않는다.
 - `welcome`은 표준 메뉴(`menu`)를 담는다. 메뉴 항목은 선택 필드 `imageUrl`(사진)을 가질 수 있다. 이름 `checkout`은 포트 함수 `startPayment`와 구분하려고 정했다.
 - 모드: `senior`, `lowVision`, `traveler`, `easy`.
@@ -92,12 +101,12 @@
 - 키오스크는 연결 중인 폰 하나만 받는다.
 - 시간 초과: 3분 무동작이면 먼저 묻고(`idlePrompt`), 30초 기다려 답이 없으면 끊는다. 폰이든 키오스크 화면이든 intent가 오면 활동이다. 연결 확인 대기 중에도 같다. 3분과 30초는 임시 값이다. 키오스크 "처음으로"와 폰 "그만"으로도 끝낸다.
 
-## Kiro 훅(계획)
-- Hook 1: `vendors/`에 POS 자료가 들어오면 AI 포트 생성, PCT 실행, 결과 요약.
-- Hook 2: protocol 타입이 바뀌면 모든 포트와 화면을 재검사.
-- Hook 3: ui-shell이 바뀌면 키오스크·폰 두 크기로 화면 스냅샷 비교.
-- Hook 4: 커밋 전에 카드·개인정보가 로그나 저장소에 들어가는지 검사.
-- MCP: 최신 라이브러리 문서 조회, 브라우저 자동화로 두 화면 테스트.
+## Kiro 훅과 MCP
+- Hook 1 (`.kiro/hooks/port-from-vendors.json`): `vendors/`에 POS 자료가 추가·저장되면 에이전트가 porter → 어댑터 작성 → `pnpm pct` 9/9까지 고침 → 요약. 설치는 사람 승인.
+- Hook 2 (`.kiro/hooks/protocol-recheck.json`): `packages/protocol` 저장 시 `pnpm recheck`(모든 포트 PCT + 전체 테스트).
+- Hook 3: 화면 스냅샷 비교는 범위 축소(ui-shell 속성 기반 테스트가 대신).
+- Hook 4: 수동 실행. v1 훅에 수동 트리거가 없어 수동 포함 Steering `scan-secrets.md`와 `pnpm scan:secrets`.
+- MCP: Context7(`.kiro/settings/mcp.json`). Playwright MCP는 범위 축소.
 
 ## 해커톤 범위
 - 실제 결제 연동은 하지 않고 가상 결제로 성공·실패를 재현한다.

@@ -44,3 +44,8 @@
 /* 사진: 큰 글씨 배율에서는 사진도 크게 보여 준다(설계서: 어르신 모드는 사진 크게). 값은 임시다. */
 .ui-shell .photo { width: 4rem; height: 4rem; object-fit: cover; }
 .ui-shell.scale-large .photo { width: 8rem; height: 8rem; }
+
+/* assistant prompt (both screens) and pricing failure. Temporary values. */
+.ui-shell .assistant { margin: 1em 0; padding: 1em; border: 2px solid #333; border-radius: 8px; }
+.ui-shell .assistant ul { display: flex; gap: 0.5em; list-style: none; padding: 0; }
+.ui-shell .pricing-error { color: #a00; }

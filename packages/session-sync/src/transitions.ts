@@ -1,4 +1,5 @@
 import type {
+  AssistantPrompt,
   CartLine,
   IntentAction,
   Menu,
@@ -10,7 +11,92 @@ import type {
   Selections,
   SessionState,
 } from '@phantom-hal/protocol';
+import { ASSISTANT_PROMPT_CHOICES_MAX, ASSISTANT_PROMPT_TEXT_MAX, MAX_LINE_QUANTITY } from '@phantom-hal/protocol';
 import type { DiscardReason } from './types';
+
+/**
+ * 도우미 물음이 올바른지. 글은 1~200자, 보기는 1~10개이고 중복이 없다.
+ * `choices`의 보기는 품절이 아닌 메뉴 항목 id, `ask`의 보기는 메뉴의 어느 항목·그룹에든 있는 옵션 id다
+ * (옵션 id는 그룹 안에서만 유일하므로 그룹까지는 알 수 없다). [설계서 보완]
+ */
+export function assistantPromptValid(menu: Menu, prompt: AssistantPrompt): boolean {
+  if (prompt.kind !== 'ask' && prompt.kind !== 'choices') return false;
+  if (typeof prompt.text !== 'string' || prompt.text.trim() === '' || prompt.text.length > ASSISTANT_PROMPT_TEXT_MAX) {
+    return false;
+  }
+  const ids = prompt.choiceIds;
+  if (!Array.isArray(ids) || ids.length === 0 || ids.length > ASSISTANT_PROMPT_CHOICES_MAX) return false;
+  if (ids.some((id) => typeof id !== 'string') || new Set(ids).size !== ids.length) return false;
+  const base = prompt.base;
+  if (typeof base !== 'object' || base === null) return false;
+  if (!isInteger(base.quantity) || base.quantity < 1 || base.quantity > MAX_LINE_QUANTITY) return false;
+  if (typeof base.selections !== 'object' || base.selections === null) return false;
+  const entries = Object.entries(base.selections);
+  if (entries.some(([, optionIds]) => !Array.isArray(optionIds) || new Set(optionIds).size !== optionIds.length)) return false;
+  if (prompt.kind === 'choices') {
+    if (base.itemId !== null || base.groupId !== null) return false;
+    const items = ids.map((id) => menu.items.find((item) => item.id === id && !item.soldOut));
+    if (items.some((item) => item === undefined)) return false;
+    // 선택은 후보 중 어느 항목에든 있는 그룹·옵션이어야 한다.
+    return entries.every(([groupId, optionIds]) =>
+      optionIds.every((optionId) =>
+        items.some((item) =>
+          item!.optionGroups.some((group) => group.id === groupId && group.options.some((option) => option.id === optionId)),
+        ),
+      ),
+    );
+  }
+  // ask: 담으려는 항목과 묻는 그룹이 메뉴에 있고, 보기는 그 그룹의 옵션이며, 고른 옵션은 그 항목의 다른 그룹 것이다.
+  if (base.itemId === null || base.groupId === null) return false;
+  const item = findItem(menu, base.itemId);
+  if (item === undefined || item.soldOut) return false;
+  const asked = item.optionGroups.find((group) => group.id === base.groupId);
+  if (asked === undefined || !ids.every((id) => asked.options.some((option) => option.id === id))) return false;
+  return entries.every(([groupId, optionIds]) => {
+    if (groupId === base.groupId) return false;
+    const group = item.optionGroups.find((candidate) => candidate.id === groupId);
+    return (
+      group !== undefined &&
+      optionIds.length <= group.max &&
+      optionIds.every((optionId) => group.options.some((option) => option.id === optionId))
+    );
+  });
+}
+
+/**
+ * [설계서 보완] 키오스크 화면에서 도우미 물음의 보기를 골랐을 때 담을 `addItem`. 새 intent는 없다.
+ * - `choices`: 고른 항목 + 물음의 선택(그 항목에 있는 것만) + 수량.
+ * - `ask`: 물음의 항목 + 물음의 선택 + 묻는 그룹에 고른 옵션 + 수량.
+ * 그대로 담을 수 없으면(필수 옵션이 아직 모자람, 품절, 없는 보기) `null`이다. 호출한 쪽은 항목 화면으로 보낸다.
+ */
+export function addItemFromChoice(
+  menu: Menu,
+  prompt: AssistantPrompt,
+  choiceId: string,
+): Extract<IntentAction, { kind: 'addItem' }> | null {
+  if (!prompt.choiceIds.includes(choiceId)) return null;
+  const itemId = prompt.kind === 'choices' ? choiceId : prompt.base.itemId;
+  const item = itemId === null ? undefined : findItem(menu, itemId);
+  if (item === undefined || item.soldOut) return null;
+  const selections: Selections = {};
+  for (const group of item.optionGroups) {
+    const known = new Set(group.options.map((option) => option.id));
+    const chosen =
+      prompt.kind === 'ask' && group.id === prompt.base.groupId ? [choiceId] : (prompt.base.selections[group.id] ?? []);
+    const kept = chosen.filter((id) => known.has(id));
+    if (kept.length > 0) selections[group.id] = [...kept];
+  }
+  const action = { kind: 'addItem' as const, itemId: item.id, selections, quantity: prompt.base.quantity };
+  return selectionsValid(item, selections) && isInteger(action.quantity) && action.quantity >= 1 ? action : null;
+}
+
+/** [설계서 보완] 그대로 담을 수 없을 때 보낼 항목 화면의 위치. `choices`는 고른 항목, `ask`는 물음의 항목. */
+export function itemScreenForChoice(menu: Menu, prompt: AssistantPrompt, choiceId: string): ScreenPosition | null {
+  if (!prompt.choiceIds.includes(choiceId)) return null;
+  const itemId = prompt.kind === 'choices' ? choiceId : prompt.base.itemId;
+  const item = itemId === null ? undefined : findItem(menu, itemId);
+  return item === undefined ? null : { categoryId: item.category, itemId: item.id };
+}
 
 /** intent 하나를 상태에 적용한 결과. 버전, 시간 초과 표시, 연결 확인은 여기서 다루지 않는다. */
 export type Judgement =
@@ -99,7 +185,9 @@ export function pricingMatchesCart(cart: readonly CartLine[], pricing: PricedCar
  * 그래서 확인 단계에는 항상 비어 있지 않은 장바구니가 있다.
  */
 export function afterCartChange(state: SessionState): SessionState {
-  const cleared = state.pricing === null ? state : { ...state, pricing: null };
+  // 다시 계산을 시작하므로 금액과 계산 실패 표시를 지운다.
+  const cleared =
+    state.pricing === null && !state.pricingError ? state : { ...state, pricing: null, pricingError: false };
   const stage = cleared.paymentStage;
   if (stage === 'confirmCart' || stage === 'confirmAmount') {
     const nextStage = cleared.cart.length === 0 ? null : 'confirmCart';
@@ -135,6 +223,37 @@ export function applyAction(
   if (action.kind === 'setCover') return accept({ ...state, cover: action.on }, nextLineNumber);
 
   const stage = state.paymentStage;
+
+  // 도우미 물음은 결제 전 단계에서만 보인다. 지우기(null)는 어느 단계에서든 받는다. 폰에서 왔는지는 receiveIntent가 본다.
+  if (action.kind === 'setAssistantPrompt') {
+    if (action.prompt === null) return accept({ ...state, assistantPrompt: null }, nextLineNumber);
+    if (stage !== null) return reject('stageMismatch');
+    if (!assistantPromptValid(menu, action.prompt)) return reject('invalid');
+    return accept(
+      {
+        ...state,
+        assistantPrompt: {
+          kind: action.prompt.kind,
+          text: action.prompt.text,
+          choiceIds: [...action.prompt.choiceIds],
+          base: {
+            itemId: action.prompt.base.itemId,
+            groupId: action.prompt.base.groupId,
+            selections: cloneSelections(action.prompt.base.selections),
+            quantity: action.prompt.base.quantity,
+          },
+        },
+      },
+      nextLineNumber,
+    );
+  }
+
+  // 금액 계산 다시 시도: 계산이 실패했고 금액이 없으며 장바구니가 비어 있지 않을 때만. 결제 중·끝난 뒤에는 받지 않는다.
+  if (action.kind === 'retryPricing') {
+    if (stage === 'paying' || stage === 'done') return reject('stageMismatch');
+    if (!state.pricingError || state.pricing !== null || state.cart.length === 0) return reject('invalid');
+    return accept({ ...state, pricingError: false }, nextLineNumber);
+  }
   const changesCart =
     action.kind === 'addItem' ||
     action.kind === 'changeOption' ||
@@ -164,7 +283,9 @@ export function applyAction(
     case 'addItem': {
       const item = findItem(menu, action.itemId);
       if (item === undefined || item.soldOut) return reject('invalid');
-      if (!isInteger(action.quantity) || action.quantity < 1) return reject('invalid');
+      if (!isInteger(action.quantity) || action.quantity < 1 || action.quantity > MAX_LINE_QUANTITY) {
+        return reject('invalid');
+      }
       if (!selectionsValid(item, action.selections)) return reject('invalid');
       const line: CartLine = {
         lineId: `line-${nextLineNumber}`,
@@ -192,7 +313,9 @@ export function applyAction(
     case 'setQuantity': {
       const line = state.cart.find((candidate) => candidate.lineId === action.lineId);
       if (line === undefined) return reject('invalid');
-      if (!isInteger(action.quantity) || action.quantity < 0) return reject('invalid');
+      if (!isInteger(action.quantity) || action.quantity < 0 || action.quantity > MAX_LINE_QUANTITY) {
+        return reject('invalid');
+      }
       const cart =
         action.quantity === 0
           ? state.cart.filter((candidate) => candidate !== line)
@@ -227,7 +350,8 @@ export function applyAction(
       }
       if (stage !== null) return reject('stageMismatch');
       if (state.cart.length === 0) return reject('invalid');
-      return accept({ ...state, paymentStage: 'confirmCart' }, nextLineNumber);
+      // 결제 단계로 넘어가면 도우미 물음은 지운다(결제 전 단계에서만 보인다).
+      return accept({ ...state, paymentStage: 'confirmCart', assistantPrompt: null }, nextLineNumber);
     }
   }
 }
@@ -280,7 +404,7 @@ export function applyMenuChanges(
 
   if (!removed && !priceChanged) return { state, menu: nextMenu, affected: false };
 
-  const base: SessionState = { ...state, cart: removed ? cart : state.cart, pricing: null };
+  const base: SessionState = { ...state, cart: removed ? cart : state.cart, pricing: null, pricingError: false };
   if (stage === 'confirmCart' || stage === 'confirmAmount') {
     // 확인한 내용이 바뀌었으니 장바구니 확인부터 다시 한다. 장바구니가 비면 결제 전으로 돌아간다.
     const next: SessionState = { ...base, paymentStage: cart.length === 0 ? null : 'confirmCart' };

@@ -164,3 +164,29 @@
 이전의 A~I는 결정 7~11로 풀렸다. 결정 19~23은 ui-shell 열린 질문 1~4의 답이다. 프로젝트 `design.md`와 `.kiro/steering`의 `tech.md`, `safety.md`는 이 Spec에 맞춰 고쳤다(`design.md`는 원문을 두고 끝에 "Spec 단계에서 바뀐 것" 절을 더했다). 결정 12, 13에서 나온 질문 중 L(실패 `paymentResult`의 이유)은 결정 13으로 풀렸다. J(폰 결제 요청을 폰에 넘기는 방법)와 K(`submitOrder` 실패, 단말기 대기 중 세션 종료의 처리)는 protocol 타입이 아니라 kiosk-runtime의 동작이어서 `.kiro/specs/kiosk-runtime/requirements.md`의 열린 질문으로 옮겼다. protocol에는 열린 질문이 없다.
 
 구현 중에 정할 것(설계 문서에 "안"으로 적힌 부분): 포트 함수의 인자·반환 모양, 동기/비동기 구분, 오류 표현, `allergens` 원소 타입, `MenuViolation`의 규칙 이름과 `path` 형식, 필드 이름 세부.
+
+
+## 사용자 답 반영 (kiosk-runtime 단계, 결정 24~28)
+이 절이 위의 요구사항보다 우선한다. 모두 **[설계서 보완]**이다.
+
+| # | 결정 | 근거 |
+|---|---|---|
+| 24 | 세션 상태에 `assistantPrompt: { kind: 'ask' \| 'choices'; text; choiceIds } \| null`을 둔다. 폰 전용 intent `setAssistantPrompt { prompt \| null }`로 바꾼다. 새 메시지는 만들지 않는다. `ask`의 보기는 옵션 id, `choices`의 보기는 항목 id다. 글은 200자, 보기는 10개까지 **[임시]**. | 사용자 답. 설계서 "후보 2~3개를 두 화면에" |
+| 25 | 세션 상태에 `pricingError: boolean`, intent `retryPricing`을 둔다. 금액 계산이 늦거나 실패하면 두 화면이 실패 안내와 "다시 시도"를 보인다. | 사용자 답(kiosk-runtime) |
+| 26 | 세션 상태에 `menuVersion`, `menuChanged`에 `menuVersion`을 둔다. 받은 쪽은 가진 것보다 높을 때만 반영하고 지난 버전은 버린다. | 사용자 답(session-sync) |
+| 27 | 줄당 수량 상한 `MAX_LINE_QUANTITY = 20` **[임시]**을 protocol 상수로 둔다. | 사용자 답(assistant) |
+| 28 | `join`에 선택 필드 `qrCode`(키오스크 화면 QR의 한 번 쓰는 코드)를 둔다. 맞으면 QR 연결(확인됨), 아니면 NFC 연결(4자리 확인)이다. | 설계서 "화면 QR은 매번 바뀌어". kiosk-runtime Spec의 해석 |
+
+바뀐 수락 기준:
+- 2.4: intent 동작은 10가지다(위 8가지 + `setAssistantPrompt`, `retryPricing`).
+- 2.3 표: `join`에 (QR이면) 한 번 쓰는 코드, `menuChanged`에 메뉴 버전.
+- 3.1: 세션 상태는 위 12가지에 `pricingError`, `assistantPrompt`, `menuVersion`을 더해 15가지다.
+- protocol의 런타임 내보내기에 상수 세 개(`MAX_LINE_QUANTITY`, `ASSISTANT_PROMPT_TEXT_MAX`, `ASSISTANT_PROMPT_CHOICES_MAX`)가 더해졌다. 런타임 의존성은 여전히 없다.
+
+## 사용자 답 반영 (pct·porter 단계, 결정 29~30)
+| # | 결정 | 표시 |
+|---|---|---|
+| 29 | 메뉴 항목에 선택 필드 `i18n: { [lang]: { name?, description? } }`를 둔다. 키오스크와 폰 모두 세션 언어의 값을 쓰고, 없으면 가게 언어의 `name`, `description`을 쓴다. 이 규칙을 `itemName(item, lang)`, `itemDescription(item, lang)`으로 내보낸다. id와 가격은 언어와 상관없다(PCT 8번). 분류와 옵션에는 두지 않는다(사용자 답이 항목만 정함, 열린 질문). | [설계서 보완] |
+| 30 | `AssistantPrompt`에 `base: { itemId, groupId, selections, quantity }`를 둔다. 키오스크 화면에서 보기를 고르면 키오스크가 이것으로 `addItem`을 만든다(새 intent 없음). 되물음은 담으려는 항목·묻는 그룹·그때까지 고른 옵션·수량, 후보는 `itemId`·`groupId`가 `null`. 사용자 답("보기를 누르면 키오스크의 addItem으로 담고")을 이루려면 키오스크가 담을 내용을 알아야 해서 더했다. | [설계서 보완] |
+
+- 3.1: 세션 상태 필드는 그대로 15가지다. 5.5: 항목은 선택 필드 `imageUrl`, `i18n`을 가질 수 있다. `validateMenu`의 규칙은 그대로다.

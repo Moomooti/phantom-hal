@@ -3,6 +3,7 @@ import {
   applyMenuChange,
   applyPaymentResult,
   applyPricing,
+  pricingFailed,
   confirmPairing,
   createClient,
   createIntent,
@@ -59,7 +60,7 @@ export type Event =
   | { t: 'tick'; advance: number }
   | { t: 'paymentResult'; success: boolean }
   | { t: 'menuChange'; changes: MenuChange[] }
-  | { t: 'pricing'; fresh: boolean };
+  | { t: 'pricing'; fresh: boolean; fail?: boolean };
 
 function enqueue(world: World, outbound: Outbound[]): void {
   for (const { to, message } of outbound) {
@@ -175,7 +176,8 @@ export function step(world: World, event: Event): void {
       const lines = cart.map((line) => ({ lineId: line.lineId, amount: 1000 * line.quantity, discount: 0 }));
       const pricing = { lines, total: lines.reduce((sum, line) => sum + line.amount, 0) };
       const revision = (world.owner?.cartRevision ?? 0) - (event.fresh ? 0 : 1);
-      apply(world, applyPricing(world.owner, pricing, revision, world.now));
+      if (event.fail === true) apply(world, pricingFailed(world.owner, revision, world.now));
+      else apply(world, applyPricing(world.owner, pricing, revision, world.now));
       return;
     }
   }

@@ -80,6 +80,9 @@ describe('openSession', () => {
       pricing: null,
       paymentMethod: null,
       cover: false,
+      pricingError: false,
+      assistantPrompt: null,
+      menuVersion: 0,
     });
     expect(session.phone).toBe('connected');
     expect(session.reconnectToken).toBe('token-1');
@@ -726,7 +729,10 @@ describe('메뉴 변경', () => {
     expect(next.state.version).toBe(session.state.version + 1);
     expect(next.menu.items.find((item) => item.id === 'bagel')?.soldOut).toBe(true);
     expect(result.outbound).toEqual([
-      { to: 'both', message: { type: 'menuChanged', changes: [{ kind: 'soldOut', itemId: 'bagel', soldOut: true }] } },
+      {
+        to: 'both',
+        message: { type: 'menuChanged', menuVersion: 1, changes: [{ kind: 'soldOut', itemId: 'bagel', soldOut: true }] },
+      },
       { to: 'both', message: stateOf(next) },
     ]);
   });
@@ -751,19 +757,27 @@ describe('메뉴 변경', () => {
     expect(priceChange.outbound.map((out) => out.message.type)).toEqual(['menuChanged', 'state']);
   });
 
-  it('장바구니에 없는 항목의 가격 변경은 menuChanged만 보내고 상태를 바꾸지 않는다', () => {
+  it('장바구니에 없는 항목의 가격 변경은 메뉴 버전만 올리고 장바구니·단계·금액은 그대로다', () => {
     const session = atConfirmAmount();
     const result = applyMenuChange(session, [{ kind: 'price', itemId: 'latte', price: 5_500 }], 5_000);
-    expect(must(result.session).state).toEqual(session.state);
-    expect(result.outbound.map((out) => out.message.type)).toEqual(['menuChanged']);
+    expect(must(result.session).state).toEqual({
+      ...session.state,
+      version: session.state.version + 1,
+      menuVersion: session.state.menuVersion + 1,
+    });
+    expect(result.outbound.map((out) => out.message.type)).toEqual(['menuChanged', 'state']);
     expect(must(result.session).menu.items.find((item) => item.id === 'latte')?.price).toBe(5_500);
   });
 
-  it('결제 전 단계에서 장바구니 항목의 가격이 바뀌어도 상태는 그대로다(금액은 포트가 다시 계산한다)', () => {
+  it('결제 전 단계에서 장바구니 항목의 가격이 바뀌면 메뉴 버전만 오르고 장바구니는 그대로다(금액은 포트가 다시 계산한다)', () => {
     const session = withCart();
     const result = applyMenuChange(session, [{ kind: 'price', itemId: 'americano', price: 6_000 }], 5_000);
-    expect(must(result.session).state).toEqual(session.state);
-    expect(result.outbound.map((out) => out.message.type)).toEqual(['menuChanged']);
+    expect(must(result.session).state).toEqual({
+      ...session.state,
+      version: session.state.version + 1,
+      menuVersion: session.state.menuVersion + 1,
+    });
+    expect(result.outbound.map((out) => out.message.type)).toEqual(['menuChanged', 'state']);
   });
 
   it('확인 단계에서 장바구니가 모두 품절로 비면 결제 전 단계로 돌아간다', () => {
@@ -779,9 +793,13 @@ describe('메뉴 변경', () => {
   it('결제 중에는 장바구니와 결제 단계를 건드리지 않는다. 메뉴와 menuChanged만 반영한다', () => {
     const paying = atPaying();
     const result = applyMenuChange(paying, [{ kind: 'soldOut', itemId: 'bagel', soldOut: true }], 5_000);
-    expect(must(result.session).state).toEqual(paying.state);
+    expect(must(result.session).state).toEqual({
+      ...paying.state,
+      version: paying.state.version + 1,
+      menuVersion: paying.state.menuVersion + 1,
+    });
     expect(must(result.session).menu.items.find((item) => item.id === 'bagel')?.soldOut).toBe(true);
-    expect(result.outbound.map((out) => out.message.type)).toEqual(['menuChanged']);
+    expect(result.outbound.map((out) => out.message.type)).toEqual(['menuChanged', 'state']);
   });
 
   it('메뉴 변경은 활동으로 치지 않는다', () => {

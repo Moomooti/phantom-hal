@@ -31,3 +31,7 @@ export { createPriceConverter, DEFAULT_PREFIX } from './price';
 
 export type { HistoryStore, PastLine, PastOrder } from './history';
 export { clearHistory, DEFAULT_HISTORY_LIMIT, recordOrder, reorderLast } from './history';
+
+export { createKeywordLlm } from './keyword';
+export type { LlmPrompt } from './prompt';
+export { buildPrompt, promptFor } from './prompt';

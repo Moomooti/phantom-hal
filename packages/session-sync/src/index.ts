@@ -12,9 +12,11 @@ export {
   openSession,
   phoneJoined,
   phoneLeft,
+  pricingFailed,
   receiveIntent,
   tick,
 } from './owner';
+export { addItemFromChoice, assistantPromptValid, itemScreenForChoice, updateMenu } from './transitions';
 export type { SessionInit } from './owner';
 
 // 메시지 모양 검사(중계 서버, 키오스크)

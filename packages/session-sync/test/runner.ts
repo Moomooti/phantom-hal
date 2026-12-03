@@ -4,6 +4,7 @@ import {
   applyMenuChange,
   applyPaymentResult,
   applyPricing,
+  pricingFailed,
   confirmPairing,
   endSession,
   phoneJoined,
@@ -23,7 +24,7 @@ export type Step =
   | { t: 'phoneLeft' }
   | { t: 'phoneJoin'; token: 'right' | 'wrong' | 'none' }
   | { t: 'menuChange'; changes: MenuChange[] }
-  | { t: 'pricing'; fresh: boolean }
+  | { t: 'pricing'; fresh: boolean; fail?: boolean }
   | { t: 'end'; reason: SessionEndReason };
 
 export interface Trace {
@@ -65,6 +66,8 @@ export function execute(session: OwnerSession | null, step: Step, now: number): 
       }));
       const pricing = { lines, total: lines.reduce((sum, line) => sum + line.amount, 0) };
       const revision = (session?.cartRevision ?? 0) - (step.fresh ? 0 : 1);
+      // `fail`이면 계산이 실패했거나 제한 시간을 넘겼다는 알림이다.
+      if (step.fail === true) return pricingFailed(session, revision, now);
       return applyPricing(session, pricing, revision, now);
     }
     case 'end':

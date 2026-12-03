@@ -119,7 +119,7 @@ describe('PCT 8번: 언어를 바꿔도 id와 금액은 그대로다', () => {
         // 정해진 값: 명령 종류, intent 종류, confirm의 단계, 주문 방식, 콜백 이름, 화면에만 있는 상태 변경 이름
         'intent', 'callback', 'local',
         'navigate', 'addItem', 'changeOption', 'setQuantity', 'setOrderType', 'confirm', 'checkout',
-        'cart', 'amount', 'dineIn', 'takeout', 'setCover', 'phone', 'terminal',
+        'cart', 'amount', 'dineIn', 'takeout', 'setCover', 'phone', 'terminal', 'retryPricing',
         'confirmPairing', 'end', 'voiceOrder', 'help',
         'toggleCart', 'setPage', 'toggleOption', 'setDraftQuantity', 'resetDraft',
       ]);

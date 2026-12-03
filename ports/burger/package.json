@@ -1,0 +1,24 @@
+{
+  "name": "@phantom-hal/port-burger",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./pos": "./src/posMock.ts"
+  },
+  "scripts": {
+    "pct": "pnpm --dir ../.. pct ports/burger",
+    "test": "vitest run --passWithNoTests",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@phantom-hal/protocol": "workspace:*"
+  },
+  "devDependencies": {
+    "@phantom-hal/pct": "workspace:*",
+    "@types/node": "^22.20.7",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2"
+  }
+}

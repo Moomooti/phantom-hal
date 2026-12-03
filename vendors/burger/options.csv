@@ -1,0 +1,18 @@
+OPT_GRP_CD,OPT_GRP_NM,OPT_GRP_NM_EN,PRD_CD,MIN_SEL,MAX_SEL,OPT_CD,OPT_NM,OPT_NM_EN,ADD_PRC
+SET,구성,Meal,B001,1,1,SINGLE,단품,Burger only,0
+SET,구성,Meal,B001,1,1,COMBO,세트,Combo,2500
+TOP,토핑 추가,Extra toppings,B001,0,2,BACON,베이컨,Bacon,1000
+TOP,토핑 추가,Extra toppings,B001,0,2,EGG,계란,Egg,800
+TOP,토핑 추가,Extra toppings,B001,0,2,CHEESE,치즈,Cheese,500
+SET,구성,Meal,B002,1,1,SINGLE,단품,Burger only,0
+SET,구성,Meal,B002,1,1,COMBO,세트,Combo,2500
+SPICE,맵기,Spiciness,B002,1,1,MILD,순한 맛,Mild,0
+SPICE,맵기,Spiciness,B002,1,1,HOT,매운 맛,Hot,0
+SET,구성,Meal,B003,1,1,SINGLE,단품,Burger only,0
+SET,구성,Meal,B003,1,1,COMBO,세트,Combo,2500
+SIZE,크기,Size,S001,1,1,R,보통,Regular,0
+SIZE,크기,Size,S001,1,1,L,큰 것,Large,700
+ICE,얼음,Ice,D001,1,1,ICE,얼음 많이,Extra ice,0
+ICE,얼음,Ice,D001,1,1,NOICE,얼음 빼고,No ice,0
+ICE,얼음,Ice,D002,1,1,ICE,얼음 많이,Extra ice,0
+ICE,얼음,Ice,D002,1,1,NOICE,얼음 빼고,No ice,0

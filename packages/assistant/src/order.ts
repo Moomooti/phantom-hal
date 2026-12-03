@@ -75,7 +75,8 @@ export function evaluateLine(menu: Menu, raw: RawLine): LineResult {
   }
 
   if (available.length >= 2) {
-    const candidates = available.slice(0, MAX_CANDIDATES);
+    // 후보는 메뉴 순서로 보인다(사용자 결정).
+    const candidates = menu.items.map((item) => item.id).filter((id) => available.includes(id)).slice(0, MAX_CANDIDATES);
     return {
       kind: 'choose',
       candidates,

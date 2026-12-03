@@ -96,6 +96,35 @@ export const actionArb: fc.Arbitrary<IntentAction> = fc.oneof(
     weight: 1,
     arbitrary: fc.record({ kind: fc.constant('setCover' as const), on: fc.boolean() }),
   },
+  {
+    weight: 1,
+    arbitrary: fc.constantFrom<IntentAction>(
+      {
+        kind: 'setAssistantPrompt',
+        prompt: {
+          kind: 'choices',
+          text: 'which?',
+          choiceIds: ['americano', 'bagel'],
+          base: { itemId: null, groupId: null, selections: {}, quantity: 1 },
+        },
+      },
+      {
+        kind: 'setAssistantPrompt',
+        prompt: {
+          kind: 'ask',
+          text: 'temp?',
+          choiceIds: ['hot', 'iced'],
+          base: { itemId: 'americano', groupId: 'temp', selections: { size: ['r'] }, quantity: 2 },
+        },
+      },
+      {
+        kind: 'setAssistantPrompt',
+        prompt: { kind: 'choices', text: 'bad', choiceIds: ['pizza'], base: { itemId: null, groupId: null, selections: {}, quantity: 1 } },
+      },
+      { kind: 'setAssistantPrompt', prompt: null },
+    ),
+  },
+  { weight: 1, arbitrary: fc.constant<IntentAction>({ kind: 'retryPricing' }) },
   { weight: 4, arbitrary: fc.constant<IntentAction>({ kind: 'checkout' }) },
 );
 
@@ -158,6 +187,7 @@ export const stepArb: fc.Arbitrary<Step> = fc.oneof(
     arbitrary: fc.record({
       t: fc.constant('pricing' as const),
       fresh: fc.constantFrom(true, true, true, false),
+      fail: fc.constantFrom(false, false, false, true),
     }),
   },
   {
@@ -196,6 +226,7 @@ export const calmStepArb: fc.Arbitrary<Step> = fc.oneof(
     arbitrary: fc.record({
       t: fc.constant('pricing' as const),
       fresh: fc.constantFrom(true, true, true, false),
+      fail: fc.constantFrom(false, false, false, true),
     }),
   },
 );

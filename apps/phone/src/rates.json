@@ -1,0 +1,4 @@
+{
+  "rates": { "KRW": { "USD": 0.00072, "JPY": 0.11, "EUR": 0.00066 } },
+  "langCurrency": { "en": "USD", "ko": "KRW" }
+}

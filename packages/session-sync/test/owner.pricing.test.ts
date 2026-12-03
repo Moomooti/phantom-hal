@@ -305,9 +305,9 @@ describe('welcome과 클라이언트의 메뉴', () => {
     const { session, outbound } = openSession(qrInit(), 0);
     let phone = receive(createClient(), outbound[0]!.message);
     expect(phone.menu).toEqual(session.menu);
-    phone = receive(phone, { type: 'menuChanged', changes: [{ kind: 'soldOut', itemId: 'bagel', soldOut: true }] });
+    phone = receive(phone, { type: 'menuChanged', menuVersion: 1, changes: [{ kind: 'soldOut', itemId: 'bagel', soldOut: true }] });
     expect(phone.menu?.items.find((item) => item.id === 'bagel')?.soldOut).toBe(true);
-    phone = receive(phone, { type: 'menuChanged', changes: [{ kind: 'price', itemId: 'latte', price: 5_500 }] });
+    phone = receive(phone, { type: 'menuChanged', menuVersion: 2, changes: [{ kind: 'price', itemId: 'latte', price: 5_500 }] });
     expect(phone.menu?.items.find((item) => item.id === 'latte')?.price).toBe(5_500);
     // 메뉴는 원래 객체를 바꾸지 않는다.
     expect(testMenu.items.find((item) => item.id === 'bagel')?.soldOut).toBe(false);
@@ -318,13 +318,13 @@ describe('welcome과 클라이언트의 메뉴', () => {
     const oldWelcome = outbound[0]!.message;
     const newer = must(accept(session, addAmericano).session);
     let phone = receive(createClient(), { type: 'state', state: newer.state });
-    phone = receive(phone, { type: 'menuChanged', changes: [{ kind: 'soldOut', itemId: 'bagel', soldOut: true }] }); // 메뉴가 아직 없어 무시
+    phone = receive(phone, { type: 'menuChanged', menuVersion: 1, changes: [{ kind: 'soldOut', itemId: 'bagel', soldOut: true }] }); // 메뉴가 아직 없어 무시
     expect(phone.menu).toBeNull();
     phone = receive(phone, oldWelcome); // 낡은 welcome: 상태는 받지 않지만 메뉴는 없으니 채워야 한다
     expect(phone.state?.version).toBe(newer.state.version);
     expect(phone.menu).toEqual(session.menu);
     // 이후 menuChanged가 반영된 뒤 다시 낡은 welcome이 오면 메뉴를 되돌리지 않는다.
-    phone = receive(phone, { type: 'menuChanged', changes: [{ kind: 'soldOut', itemId: 'bagel', soldOut: true }] });
+    phone = receive(phone, { type: 'menuChanged', menuVersion: 1, changes: [{ kind: 'soldOut', itemId: 'bagel', soldOut: true }] });
     phone = receive(phone, oldWelcome);
     expect(phone.menu?.items.find((item) => item.id === 'bagel')?.soldOut).toBe(true);
   });
@@ -332,7 +332,7 @@ describe('welcome과 클라이언트의 메뉴', () => {
   it('클라이언트: 키오스크 화면은 처음부터 메뉴를 넘겨 받을 수 있다', () => {
     const kiosk = createClient({ menu: testMenu });
     expect(kiosk.menu).toBe(testMenu);
-    const changed = receive(kiosk, { type: 'menuChanged', changes: [{ kind: 'soldOut', itemId: 'bagel', soldOut: true }] });
+    const changed = receive(kiosk, { type: 'menuChanged', menuVersion: 1, changes: [{ kind: 'soldOut', itemId: 'bagel', soldOut: true }] });
     expect(changed.menu?.items.find((item) => item.id === 'bagel')?.soldOut).toBe(true);
   });
 });

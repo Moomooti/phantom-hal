@@ -102,6 +102,9 @@ export function baseState(overrides: Partial<SessionState> = {}): SessionState {
     paymentMethod: null,
     // 세션을 열 때 정해지는 처음 값과 같다: 시각장애 모드는 가린다.
     cover: overrides.mode === 'lowVision',
+    pricingError: false,
+    assistantPrompt: null,
+    menuVersion: 0,
     ...overrides,
   };
 }

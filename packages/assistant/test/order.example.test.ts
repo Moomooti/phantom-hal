@@ -154,11 +154,13 @@ describe('말로 주문: 되물음', () => {
 });
 
 describe('말로 주문: 후보', () => {
-  it('후보는 메뉴에 있고 품절이 아닌 것만 최대 3개, LLM이 준 순서로', async () => {
+  it('후보는 메뉴에 있고 품절이 아닌 것만 최대 3개, 메뉴 순서로(LLM이 준 순서가 아니다)', async () => {
     const [line] = linesOf(
       await order({ items: [{ candidates: ['pizza', 'scone', 'ciabatta', 'bagel', 'latte', 'americano', 'bagel'] }] }),
     );
-    expect(line).toMatchObject({ kind: 'choose', candidates: ['ciabatta', 'bagel', 'latte'] });
+    expect(line).toMatchObject({ kind: 'choose', candidates: ['americano', 'latte', 'bagel'] });
+    const [two] = linesOf(await order({ items: [{ candidates: ['ciabatta', 'bagel'] }] }));
+    expect(two).toMatchObject({ kind: 'choose', candidates: ['bagel', 'ciabatta'] });
   });
 
   it('걸러서 하나만 남으면 그것으로 정한다', async () => {

@@ -62,3 +62,10 @@
   - [x] 11.6 예시 테스트(`test/owner.pricing.test.ts`)와 속성 S15를 쓰고, 무작위 단계에 금액 계산을 더해 S1~S14와 S9가 새 필드에서도 성립하는지 확인한다. _요구사항 12_
   - [x] 11.7 버그를 넣어 테스트가 잡는지 확인했다: 금액 확인의 `pricing === null` 검사 제거, 키오스크 화면의 `setCover` 허용. 둘 다 테스트가 실패했다.
   - [x] 11.8 `pnpm typecheck`와 `pnpm test`를 통과시킨다. (session-sync 214개 테스트)
+
+
+- [x] 12. kiosk-runtime 단계의 사용자 답
+  - [x] 12.1 `setAssistantPrompt`(폰 전용, 보기 검사, 결제 전만), `retryPricing`, `pricingFailed`, 실패 표시 끄기, 수량 상한, `menuVersion`(주인과 클라이언트), 모양 검사. 
+  - [x] 12.2 예시 테스트(`test/owner.answers.test.ts`)와 무작위 단계에 새 intent와 금액 실패를 더했다(S1~S15, S9가 그대로 성립).
+  - [x] 12.3 버그를 넣어 확인: 도우미 물음의 폰 전용 검사 제거, 클라이언트의 메뉴 버전 검사 제거, `retryPricing`의 조건 제거.
+  - [x] 12.4 `pnpm typecheck`와 `pnpm test`를 통과시킨다.

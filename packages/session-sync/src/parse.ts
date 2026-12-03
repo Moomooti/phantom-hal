@@ -98,6 +98,22 @@ function isPricing(value: unknown): boolean {
   );
 }
 
+function isAssistantPrompt(value: unknown): boolean {
+  return (
+    isDict(value) &&
+    keysOk(value, ['kind', 'text', 'choiceIds', 'base']) &&
+    (value.kind === 'ask' || value.kind === 'choices') &&
+    isString(value.text) &&
+    isStringArray(value.choiceIds) &&
+    isDict(value.base) &&
+    keysOk(value.base, ['itemId', 'groupId', 'selections', 'quantity']) &&
+    (value.base.itemId === null || isString(value.base.itemId)) &&
+    (value.base.groupId === null || isString(value.base.groupId)) &&
+    isSelections(value.base.selections) &&
+    isInt(value.base.quantity)
+  );
+}
+
 function isSessionState(value: unknown): value is SessionState {
   return (
     isDict(value) &&
@@ -114,6 +130,9 @@ function isSessionState(value: unknown): value is SessionState {
       'pricing',
       'paymentMethod',
       'cover',
+      'pricingError',
+      'assistantPrompt',
+      'menuVersion',
     ]) &&
     isInt(value.version) &&
     isScreen(value.screen) &&
@@ -127,7 +146,11 @@ function isSessionState(value: unknown): value is SessionState {
     isIdlePrompt(value.idlePrompt) &&
     isPricing(value.pricing) &&
     (value.paymentMethod === null || isOneOf(PAY_METHODS)(value.paymentMethod)) &&
-    typeof value.cover === 'boolean'
+    typeof value.cover === 'boolean' &&
+    typeof value.pricingError === 'boolean' &&
+    (value.assistantPrompt === null || isAssistantPrompt(value.assistantPrompt)) &&
+    isInt(value.menuVersion) &&
+    value.menuVersion >= 0
   );
 }
 
@@ -151,14 +174,29 @@ function isOptionGroup(value: unknown): boolean {
   );
 }
 
+/** [설계서 보완] 언어별 이름·설명: 언어 → `{ name?, description? }`(문자열). */
+function isItemI18n(value: unknown): boolean {
+  return (
+    isDict(value) &&
+    Object.values(value).every(
+      (text) =>
+        isDict(text) &&
+        keysOk(text, [], ['name', 'description']) &&
+        (text.name === undefined || isString(text.name)) &&
+        (text.description === undefined || isString(text.description)),
+    )
+  );
+}
+
 function isMenuItem(value: unknown): boolean {
   return (
     isDict(value) &&
     keysOk(
       value,
       ['id', 'category', 'name', 'description', 'price', 'allergens', 'soldOut', 'optionGroups'],
-      ['imageUrl'],
+      ['imageUrl', 'i18n'],
     ) &&
+    (value.i18n === undefined || isItemI18n(value.i18n)) &&
     isString(value.id) &&
     isString(value.category) &&
     isString(value.name) &&
@@ -226,6 +264,9 @@ function isIntentAction(value: unknown): value is IntentAction {
         keysOk(value, ['kind', 'stage', 'method']) &&
         isOneOf(PAY_METHODS)(value.method)
       );
+    case 'setAssistantPrompt':
+      return keysOk(value, ['kind', 'prompt']) && (value.prompt === null || isAssistantPrompt(value.prompt));
+    case 'retryPricing':
     case 'checkout':
       return keysOk(value, ['kind']);
     default:
@@ -249,12 +290,13 @@ function isSessionMessage(value: unknown): value is SessionMessage {
   switch (value.type) {
     case 'join':
       return (
-        keysOk(value, ['type', 'kioskId', 'mode', 'lang'], ['lastVersion', 'reconnectToken']) &&
+        keysOk(value, ['type', 'kioskId', 'mode', 'lang'], ['lastVersion', 'reconnectToken', 'qrCode']) &&
         isString(value.kioskId) &&
         isOneOf(MODES)(value.mode) &&
         isString(value.lang) &&
         (value.lastVersion === undefined || isInt(value.lastVersion)) &&
-        (value.reconnectToken === undefined || isString(value.reconnectToken))
+        (value.reconnectToken === undefined || isString(value.reconnectToken)) &&
+        (value.qrCode === undefined || isString(value.qrCode))
       );
     case 'welcome':
       return (
@@ -271,7 +313,12 @@ function isSessionMessage(value: unknown): value is SessionMessage {
     case 'state':
       return keysOk(value, ['type', 'state']) && isSessionState(value.state);
     case 'menuChanged':
-      return keysOk(value, ['type', 'changes']) && Array.isArray(value.changes) && value.changes.every(isMenuChange);
+      return (
+        keysOk(value, ['type', 'menuVersion', 'changes']) &&
+        isInt(value.menuVersion) &&
+        Array.isArray(value.changes) &&
+        value.changes.every(isMenuChange)
+      );
     case 'paymentResult':
       if (value.success === true) {
         return keysOk(value, ['type', 'success', 'orderNumber']) && isString(value.orderNumber);

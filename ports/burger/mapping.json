@@ -1,0 +1,161 @@
+{
+  "version": 1,
+  "source": "C:\\Users\\yues7\\phantom-hal\\vendors\\burger",
+  "standardMenu": null,
+  "tables": {
+    "items": "menu.csv",
+    "options": "options.csv",
+    "store": "store.csv"
+  },
+  "fields": {
+    "items.id": {
+      "table": "menu.csv",
+      "column": "PRD_CD"
+    },
+    "items.name": {
+      "table": "menu.csv",
+      "column": "PRD_NM"
+    },
+    "items.price": {
+      "table": "menu.csv",
+      "column": "SALE_PRC"
+    },
+    "items.category": {
+      "table": "menu.csv",
+      "column": "CAT_CD"
+    },
+    "items.soldOut": {
+      "table": "menu.csv",
+      "column": "SOLD_OUT_YN"
+    },
+    "items.description": {
+      "table": "menu.csv",
+      "column": "PRD_DESC"
+    },
+    "items.allergens": {
+      "table": "menu.csv",
+      "column": "ALLERGY"
+    },
+    "categories.name": {
+      "table": "menu.csv",
+      "column": "CAT_NM"
+    },
+    "options.groupId": {
+      "table": "options.csv",
+      "column": "OPT_GRP_CD"
+    },
+    "options.groupName": {
+      "table": "options.csv",
+      "column": "OPT_GRP_NM"
+    },
+    "options.itemId": {
+      "table": "options.csv",
+      "column": "PRD_CD"
+    },
+    "options.min": {
+      "table": "options.csv",
+      "column": "MIN_SEL"
+    },
+    "options.max": {
+      "table": "options.csv",
+      "column": "MAX_SEL"
+    },
+    "options.optionId": {
+      "table": "options.csv",
+      "column": "OPT_CD"
+    },
+    "options.optionName": {
+      "table": "options.csv",
+      "column": "OPT_NM"
+    },
+    "options.priceDelta": {
+      "table": "options.csv",
+      "column": "ADD_PRC"
+    },
+    "store.name": {
+      "table": "store.csv",
+      "column": "STORE_NM"
+    },
+    "store.currency": {
+      "table": "store.csv",
+      "column": "CURRENCY"
+    },
+    "store.lang": {
+      "table": "store.csv",
+      "column": "LANG"
+    },
+    "store.services": {
+      "table": "store.csv",
+      "column": "SVC_TYPE"
+    },
+    "store.payments": {
+      "table": "store.csv",
+      "column": "PAY_TYPE"
+    }
+  },
+  "values": {
+    "listSeparator": "|",
+    "trueValues": [
+      "Y",
+      "YES",
+      "TRUE",
+      "1",
+      "O"
+    ],
+    "capabilities": {
+      "DINE_IN": "dineIn",
+      "DINEIN": "dineIn",
+      "EAT_IN": "dineIn",
+      "TAKEOUT": "takeout",
+      "TAKE_OUT": "takeout",
+      "CARD": "payAtTerminal",
+      "TERMINAL": "payAtTerminal",
+      "MOBILE": "payOnPhone",
+      "PHONE": "payOnPhone"
+    }
+  },
+  "i18n": [
+    {
+      "lang": "en",
+      "field": "items.name",
+      "source": {
+        "table": "menu.csv",
+        "column": "PRD_NM_EN"
+      }
+    },
+    {
+      "lang": "en",
+      "field": "items.description",
+      "source": {
+        "table": "menu.csv",
+        "column": "PRD_DESC_EN"
+      }
+    },
+    {
+      "lang": "en",
+      "field": "categories.name",
+      "source": {
+        "table": "menu.csv",
+        "column": "CAT_NM_EN"
+      }
+    },
+    {
+      "lang": "en",
+      "field": "options.groupName",
+      "source": {
+        "table": "options.csv",
+        "column": "OPT_GRP_NM_EN"
+      }
+    },
+    {
+      "lang": "en",
+      "field": "options.optionName",
+      "source": {
+        "table": "options.csv",
+        "column": "OPT_NM_EN"
+      }
+    }
+  ],
+  "unmapped": [],
+  "missing": []
+}

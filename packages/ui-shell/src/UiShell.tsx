@@ -13,6 +13,7 @@ import {
   type LineView,
   type LocalUi,
   type Money,
+  type PricingErrorView,
   type ShellView,
 } from './view';
 
@@ -32,6 +33,8 @@ export interface UiShellProps {
   onEnd?: () => void;
   onVoiceOrder?: () => void;
   onHelp?: () => void;
+  /** 폰에서 도우미 물음의 보기를 골랐을 때. 폰 앱(도우미)이 받는다. 없으면 보기가 비활성이다. [설계서 보완] */
+  onAssistantChoice?: (id: string) => void;
 }
 
 /**
@@ -53,6 +56,7 @@ export function UiShell(props: UiShellProps) {
       end: props.onEnd !== undefined,
       voiceOrder: props.onVoiceOrder !== undefined,
       help: props.onHelp !== undefined,
+      assistantChoice: props.onAssistantChoice !== undefined,
     },
     ui,
   });
@@ -73,6 +77,9 @@ export function UiShell(props: UiShellProps) {
         return;
       case 'local':
         setUi((current) => reduceLocal(current, command.change));
+        return;
+      case 'choice':
+        props.onAssistantChoice?.(command.id);
         return;
     }
   };
@@ -130,6 +137,18 @@ function ShellFrame({ view, run }: { view: ShellView; run: Run }) {
           <Btn key={button.id} button={button} run={run} />
         ))}
       </footer>
+      {view.assistant !== null && (
+        <aside className="assistant" aria-live="polite" data-kind={view.assistant.kind}>
+          <p>{view.assistant.text}</p>
+          <ul>
+            {view.assistant.choices.map((choice) => (
+              <li key={choice.id} data-choice-id={choice.id}>
+                {choice.button === null ? <span>{choice.name}</span> : <Btn button={choice.button} run={run} />}
+              </li>
+            ))}
+          </ul>
+        </aside>
+      )}
       {view.overlay !== null && (
         <div className="overlay" role="dialog" aria-live="assertive" aria-label={view.overlay.text}>
           <p>{view.overlay.text}</p>
@@ -165,6 +184,16 @@ function Btn({
     >
       {button.label}
     </button>
+  );
+}
+
+function PricingError({ view, run }: { view: PricingErrorView | null; run: Run }): ReactNode {
+  if (view === null) return null;
+  return (
+    <div className="pricing-error" role="alert">
+      <p>{view.text}</p>
+      <Btn button={view.retry} run={run} />
+    </div>
   );
 }
 
@@ -296,6 +325,7 @@ function ContentView({ content, run }: { content: Content; run: Run }): ReactNod
             </p>
           )}
           {content.amountChecking && <p className="checking">{content.amountCheckingText}</p>}
+          <PricingError view={content.pricingError} run={run} />
           <fieldset>
             <legend>{content.orderTypeTitle}</legend>
             {content.orderTypes.map((choice) => (
@@ -332,6 +362,7 @@ function ContentView({ content, run }: { content: Content; run: Run }): ReactNod
             </p>
           )}
           {content.amountChecking && <p className="checking">{content.amountCheckingText}</p>}
+          <PricingError view={content.pricingError} run={run} />
           {content.pay.map((choice) => (
             <Btn key={choice.method} button={choice.button} run={run} className="primary" dataId={undefined} />
           ))}

@@ -89,6 +89,8 @@ function translateItem(item: MenuItem, answer: unknown): MenuItem {
     }),
   };
   if (item.imageUrl !== undefined) translated.imageUrl = item.imageUrl;
+  // 가게가 적어 둔 언어별 이름(i18n)은 그대로 둔다. 화면은 세션 언어의 i18n 이름을 먼저 쓴다.
+  if (item.i18n !== undefined) translated.i18n = structuredClone(item.i18n);
   return translated;
 }
 

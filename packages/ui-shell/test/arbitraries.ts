@@ -35,6 +35,7 @@ const itemSpecArb = fc.record({
   allergens: fc.array(wordArb, { maxLength: 2 }),
   category: fc.nat(),
   groups: fc.array(optionGroupSpecArb, { maxLength: 2 }),
+  enName: fc.option(wordArb, { nil: undefined }),
 });
 
 /** 표준 메뉴 규칙을 지킨 무작위 메뉴. id는 영문자와 숫자뿐이다. */
@@ -58,6 +59,7 @@ export const menuArb: fc.Arbitrary<Menu> = fc
       price: spec.price,
       allergens: spec.allergens,
       soldOut: spec.soldOut,
+      ...(spec.enName === undefined ? {} : { i18n: { en: { name: spec.enName } } }),
       optionGroups: spec.groups.map((group, groupIndex) => {
         const min = Math.min(group.min, group.optionCount);
         const max = Math.max(min, Math.min(group.max, group.optionCount));
@@ -140,6 +142,41 @@ export function stateArb(menu: Menu): fc.Arbitrary<SessionState> {
         pricing: pricingArb(cart),
         paymentMethod: fc.constantFrom<SessionState['paymentMethod']>(null, null, 'phone', 'terminal'),
         cover: fc.boolean(),
+        pricingError: fc.boolean(),
+        menuVersion: fc.nat(5),
+        assistantPrompt: fc.oneof(
+          { weight: 3, arbitrary: fc.constant<SessionState['assistantPrompt']>(null) },
+          {
+            weight: 1,
+            arbitrary: fc
+              .subarray(menu.items.map((item) => item.id), { minLength: 1, maxLength: Math.min(3, menu.items.length) })
+              .map(
+                (choiceIds): SessionState['assistantPrompt'] => ({
+                  kind: 'choices',
+                  text: 'which one?',
+                  choiceIds,
+                  base: { itemId: null, groupId: null, selections: {}, quantity: 1 },
+                }),
+              ),
+          },
+          {
+            weight: 1,
+            arbitrary: fc.constant<SessionState['assistantPrompt']>(
+              (() => {
+                const item = menu.items.find((candidate) => candidate.optionGroups.length > 0);
+                const group = item?.optionGroups[0];
+                return item === undefined || group === undefined
+                  ? null
+                  : {
+                      kind: 'ask',
+                      text: 'which option?',
+                      choiceIds: group.options.map((option) => option.id),
+                      base: { itemId: item.id, groupId: group.id, selections: {}, quantity: 1 },
+                    };
+              })(),
+            ),
+          },
+        ),
       })
       .map(
         ({ categoryId, itemId, ...rest }): SessionState => ({
