@@ -73,7 +73,7 @@ describe('모드', () => {
   it('lowVision 폰은 쪽 없는 목록형이다', () => {
     const many: Menu = {
       ...cafeMenu,
-      items: Array.from({ length: 12 }, (_, index) => ({ ...cafeMenu.items[2]!, id: `i${index}`, name: `빵${index}` })),
+      items: Array.from({ length: 12 }, (_, index) => ({ ...cafeMenu.items[2]!, category: 'coffee', id: `i${index}`, name: `빵${index}` })),
     };
     const view = buildView(shellInput({ layout: 'phone', menu: many, state: { mode: 'lowVision' } }));
     expect(view.listStyle).toBe(true);
@@ -97,10 +97,11 @@ describe('모드', () => {
 });
 
 describe('메뉴 화면', () => {
-  it('분류 탭과 항목을 보여 주고, 누르면 navigate가 나간다', () => {
+  it('분류 탭과 항목을 보여 주고, 누르면 navigate가 나간다. 처음에는 첫 분류가 골라져 그 분류만 보인다 [설계서 보완]', () => {
     const browse = contentOf(buildView(shellInput()), 'browse');
     expect(browse.categories.map((tab) => tab.id)).toEqual(['coffee', 'bread']);
-    expect(browse.items.map((item) => item.id)).toEqual(['americano', 'latte', 'bagel', 'sold']);
+    expect(browse.categories.map((tab) => tab.selected)).toEqual([true, false]);
+    expect(browse.items.map((item) => item.id)).toEqual(['americano', 'latte']);
     expect(browse.categories[1]!.button.command).toEqual({
       type: 'intent',
       action: { kind: 'navigate', screen: { categoryId: 'bread', itemId: null } },
@@ -118,7 +119,7 @@ describe('메뉴 화면', () => {
   });
 
   it('품절 항목은 누를 수 없고 낭독기 이름에 품절이 들어 있다', () => {
-    const sold = contentOf(buildView(shellInput()), 'browse').items.find((item) => item.id === 'sold')!;
+    const sold = contentOf(buildView(shellInput({ state: { screen: { categoryId: 'bread', itemId: null } } })), 'browse').items.find((item) => item.id === 'sold')!;
     expect(sold.soldOut).toBe(true);
     expect(sold.button.disabled).toBe(true);
     expect(sold.button.command).toBeNull();
@@ -127,14 +128,14 @@ describe('메뉴 화면', () => {
 
   it('항목 가격은 메뉴의 가격 그대로다', () => {
     const items = contentOf(buildView(shellInput()), 'browse').items;
-    expect(items.map((item) => item.price.amount)).toEqual([4500, 5000, 3000, 2000]);
+    expect(items.map((item) => item.price.amount)).toEqual([4500, 5000]);
     expect(items[0]!.price.text).toBe(formatMoney(4500, 'KRW', 'ko'));
   });
 
   it('한 쪽에 키오스크 6개, 폰 4개를 보여 주고 쪽을 넘긴다', () => {
     const many: Menu = {
       ...cafeMenu,
-      items: Array.from({ length: 10 }, (_, index) => ({ ...cafeMenu.items[2]!, id: `i${index}`, name: `빵${index}` })),
+      items: Array.from({ length: 10 }, (_, index) => ({ ...cafeMenu.items[2]!, category: 'coffee', id: `i${index}`, name: `빵${index}` })),
     };
     const kiosk = contentOf(buildView(shellInput({ layout: 'kiosk', menu: many })), 'browse');
     expect(kiosk.items).toHaveLength(6);

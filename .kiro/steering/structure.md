@@ -16,7 +16,8 @@ phantom-hal/
 ├── apps/kiosk-runtime/      # 키오스크 화면 엔진 + 포트 호스트
 ├── apps/phone/              # 폰 앱 (모바일 웹) + AI 도우미
 ├── apps/relay/              # 중계 서버
-├── kiosks/cafe/             # 데모용 가상 키오스크와 가상 POS (버거는 vendors/burger 자료만, 영화관은 범위 축소)
+├── kiosks/cafe/             # 데모용 가상 키오스크(원래 화면)와 가상 POS
+├── kiosks/burger/           # 데모용 버거 키오스크의 원래 화면 (POS 흉내내기는 ports/burger, 자료는 vendors/burger, 영화관은 범위 축소)
 ├── vendors/                 # POS 자료 넣는 곳 (훅 트리거)
 ├── ports/                   # 검사를 통과한 포트
 └── LICENSE                  # MIT

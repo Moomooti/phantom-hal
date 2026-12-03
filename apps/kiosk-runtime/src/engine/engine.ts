@@ -65,13 +65,41 @@ export interface EngineDeps {
   config?: Partial<EngineConfig>;
 }
 
-/** 화면이 그릴 것. 세션이 없으면 `state`가 `null`이고 시작 화면을 그린다. */
+/**
+ * [설계서 보완] 키오스크 화면에 무엇이 떠 있나.
+ * - `vendor`: 세션이 없다. 가게의 원래 화면(vendor UI)이 뜬다.
+ * - `pairing`: NFC 연결 확인 대기. [안] 원래 화면 위에 확인 화면(4자리 버튼)만 겹친다. 아직 "빙의" 전이다.
+ * - `hal`: 연결이 확인됐다(QR, NFC 확인 뒤, 쉬운 화면). 표준 HAL 화면이 뜬다.
+ */
+export type EngineScreen = 'vendor' | 'pairing' | 'hal';
+
+/**
+ * [설계서 보완] HAL 인스펙터가 보여 주는 사건 기록. 사건 종류, 버전, 금액, 결과 코드만 담는다.
+ * 모드, 언어, 장바구니 내용, 재접속 토큰, 4자리 코드 같은 개인 설정·비밀은 담지 않는다.
+ */
+export type EngineLogEntry = { seq: number; at: number } & (
+  | { event: 'join'; via: 'nfc' | 'qr' | 'kiosk' | 'reconnect'; rejected?: 'busy' | 'expired' }
+  | { event: 'intent'; from: 'phone' | 'kiosk'; kind: IntentAction['kind']; discarded?: string }
+  | { event: 'state'; version: number }
+  | { event: 'priceCart'; total: number | null }
+  | { event: 'paymentResult'; success: boolean; orderNumber?: string; reason?: PaymentFailureReason }
+  | { event: 'end'; reason: 'completed' | 'cancelled' | 'timeout' | 'busy' | 'expired' }
+);
+
+type LogInput = EngineLogEntry extends infer E ? (E extends unknown ? Omit<E, 'seq' | 'at'> : never) : never;
+
+/** 기록은 최근 것만 둔다. */
+export const LOG_LIMIT = 60;
+
+/** 화면이 그릴 것. 세션이 없으면 `state`가 `null`이고 가게의 원래 화면을 그린다. */
 export interface EngineView {
   menu: Menu | null;
   /** 지금 키오스크 화면 QR의 한 번 쓰는 코드. */
   qrCode: string;
   state: SessionState | null;
   paymentResult: PaymentResultMessage | null;
+  screen: EngineScreen;
+  log: readonly EngineLogEntry[];
 }
 
 /**
@@ -127,13 +155,32 @@ export class KioskEngine {
   /** Same object until something changes (React useSyncExternalStore needs a stable snapshot). */
   snapshot(): EngineView {
     if (this.cached !== null) return this.cached;
+    const owner = this.owner;
     this.cached = {
       menu: this.screen.menu ?? this.menu,
       qrCode: this.qrCode,
-      state: this.owner === null ? null : this.screen.state,
+      state: owner === null ? null : this.screen.state,
       paymentResult: this.paymentResult,
+      screen: owner === null ? 'vendor' : owner.state.pairing.status === 'pending' ? 'pairing' : 'hal',
+      log: [...this.entries],
     };
     return this.cached;
+  }
+
+  private entries: EngineLogEntry[] = [];
+  private seq = 0;
+  private lastLoggedVersion = -1;
+
+  private log(entry: LogInput): void {
+    this.seq += 1;
+    this.entries.push({ seq: this.seq, at: this.deps.clock.now(), ...entry } as EngineLogEntry);
+    if (this.entries.length > LOG_LIMIT) this.entries.splice(0, this.entries.length - LOG_LIMIT);
+  }
+
+  /** 받은 intent를 기록하고 반영한다. */
+  private applyIntent(result: StepResult, from: 'phone' | 'kiosk', kind: IntentAction['kind']): void {
+    this.log(result.discarded === undefined ? { event: 'intent', from, kind } : { event: 'intent', from, kind, discarded: result.discarded });
+    this.apply(result);
   }
 
   /** 테스트와 데모 확인용: 주인 세션(없으면 `null`). */
@@ -152,7 +199,7 @@ export class KioskEngine {
   kioskIntent(action: IntentAction): void {
     const message = createIntent(this.screen, action);
     if (message === null || this.owner === null) return;
-    this.apply(receiveIntent(this.owner, message, 'kiosk', this.deps.clock.now()));
+    this.applyIntent(receiveIntent(this.owner, message, 'kiosk', this.deps.clock.now()), 'kiosk', action.kind);
   }
 
   /**
@@ -180,6 +227,7 @@ export class KioskEngine {
   /** "쉬운 화면": 폰 없이 키오스크 버튼으로 연다. 모드는 `easy`(어르신 모드와 같은 화면). */
   startEasy(): void {
     if (this.owner !== null || this.menu === null) return;
+    this.log({ event: 'join', via: 'kiosk' });
     this.open({ via: 'kiosk', mode: 'easy', lang: this.menu.store.lang });
   }
 
@@ -212,7 +260,7 @@ export class KioskEngine {
     }
     if (frame.conn !== this.phoneConn) return;
     if (message.type === 'intent') {
-      this.apply(receiveIntent(this.owner, message, 'phone', now));
+      this.applyIntent(receiveIntent(this.owner, message, 'phone', now), 'phone', message.action.kind);
     } else if (message.type === 'end') {
       // 폰의 "그만". 결제 중에는 받지 않는다.
       if (this.owner !== null && this.owner.state.paymentStage !== 'paying') this.apply(endSession(this.owner, 'cancelled'));
@@ -226,12 +274,14 @@ export class KioskEngine {
       if (this.owner === null) {
         if (join.reconnectToken !== undefined) {
           // 끝난 세션의 토큰: expired로 답하고 닫는다.
+          this.log({ event: 'join', via: 'reconnect', rejected: 'expired' });
           this.apply(phoneJoined(null, join, now));
           this.deps.link.send({ kind: 'closePhone', conn });
           return;
         }
         if (this.menu === null) return;
         const viaQr = join.qrCode !== undefined && join.qrCode === this.qrCode;
+        this.log({ event: 'join', via: viaQr ? 'qr' : 'nfc' });
         this.phoneConn = conn;
         this.open(
           viaQr
@@ -241,12 +291,15 @@ export class KioskEngine {
         return;
       }
       const result = phoneJoined(this.owner, join, now);
+      const via = join.reconnectToken !== undefined ? 'reconnect' : join.qrCode !== undefined ? 'qr' : 'nfc';
       if (result.discarded === 'busy') {
+        this.log({ event: 'join', via, rejected: 'busy' });
         this.apply(result);
         this.deps.link.send({ kind: 'closePhone', conn });
         return;
       }
       // 같은 폰의 재접속: 이 연결이 이제 폰이다.
+      this.log({ event: 'join', via: 'reconnect' });
       this.phoneConn = conn;
       this.apply(result);
     } finally {
@@ -266,6 +319,7 @@ export class KioskEngine {
     this.generation += 1;
     this.screen = createClient({ menu });
     this.paymentResult = null;
+    this.lastLoggedVersion = -1;
     // QR은 한 번 쓰면 바꾼다.
     this.rotateQr();
     const { session, outbound } = openSession(
@@ -278,7 +332,18 @@ export class KioskEngine {
   private apply(result: StepResult): void {
     const hadSession = this.owner !== null;
     this.owner = result.session;
-    for (const out of result.outbound) this.route(out.to, out.message);
+    let endLogged = false;
+    for (const out of result.outbound) {
+      const message = out.message;
+      if ((message.type === 'state' || message.type === 'welcome') && message.state.version !== this.lastLoggedVersion) {
+        this.lastLoggedVersion = message.state.version;
+        this.log({ event: 'state', version: message.state.version });
+      } else if (message.type === 'end' && out.to !== 'joiner' && !endLogged) {
+        endLogged = true;
+        this.log({ event: 'end', reason: message.reason });
+      }
+      this.route(out.to, out.message);
+    }
     if (result.pricingNeeded !== undefined && this.owner !== null) this.price(result.pricingNeeded.revision);
     if (result.enteredPaying === true && this.owner !== null) void this.pay();
     if (hadSession && this.owner === null) this.cleanUp();
@@ -302,6 +367,12 @@ export class KioskEngine {
     if (this.doneHandle !== null) this.deps.clock.clearTimeout(this.doneHandle);
     this.doneHandle = null;
     this.generation += 1;
+    // [안] 기록은 세션 뒤에도 남기되(인스펙터), 결제 결과의 주문번호는 지운다. 결제 결과를 버린다는 규칙을 기록에도 지킨다.
+    this.entries = this.entries.map((entry) => {
+      if (entry.event !== 'paymentResult' || entry.orderNumber === undefined) return entry;
+      const { orderNumber: _dropped, ...rest } = entry;
+      return rest;
+    });
     this.rotateQr();
   }
 
@@ -328,6 +399,7 @@ export class KioskEngine {
     let settled = false;
     const timer = this.later(() => {
       if (settled || generation !== this.generation) return;
+      this.log({ event: 'priceCart', total: null });
       this.apply(pricingFailed(this.owner, revision, this.deps.clock.now()));
     }, this.config.pricingTimeoutMs);
     this.deps.port.priceCart(cart).then(
@@ -335,13 +407,17 @@ export class KioskEngine {
         settled = true;
         this.deps.clock.clearTimeout(timer);
         this.timers.delete(timer);
-        if (generation === this.generation) this.apply(applyPricing(this.owner, pricing, revision, this.deps.clock.now()));
+        if (generation !== this.generation) return;
+        this.log({ event: 'priceCart', total: pricing.total });
+        this.apply(applyPricing(this.owner, pricing, revision, this.deps.clock.now()));
       },
       () => {
         settled = true;
         this.deps.clock.clearTimeout(timer);
         this.timers.delete(timer);
-        if (generation === this.generation) this.apply(pricingFailed(this.owner, revision, this.deps.clock.now()));
+        if (generation !== this.generation) return;
+        this.log({ event: 'priceCart', total: null });
+        this.apply(pricingFailed(this.owner, revision, this.deps.clock.now()));
       },
     );
   }
@@ -370,6 +446,11 @@ export class KioskEngine {
       result = { type: 'paymentResult', success: false, reason: 'error' satisfies PaymentFailureReason };
     }
     if (generation !== this.generation || this.owner === null) return;
+    this.log(
+      result.success
+        ? { event: 'paymentResult', success: true, orderNumber: result.orderNumber }
+        : { event: 'paymentResult', success: false, reason: result.reason },
+    );
     this.apply(applyPaymentResult(this.owner, result.success, this.deps.clock.now()));
     this.paymentResult = result;
     this.route('both', result);

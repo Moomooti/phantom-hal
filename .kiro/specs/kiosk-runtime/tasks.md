@@ -36,6 +36,18 @@
   - [x] 8.3 키오스크가 카페 POS + 카페 포트로 뜬다(`test/cafe.test.ts`).
   - [x] 8.4 버그를 넣어 확인: 키오스크 addItem의 물음 지우기 제거, 말끝 맞추기 제거, 키오스크 보기 버튼 막기. 모두 테스트가 실패했다.
 
+- [x] 9. 실제 키오스크 데모 (요구사항 7~11)
+  - [x] 9.1 원래 화면: `CafeVendorUi`(+`vendor.css`), `BurgerVendorUi`(처음 `ports/burger/vendor/`, 마무리 단계에서 `kiosks/burger`로 옮김), 두 POS의 가상 카드 리더기, 버거 `charge`를 비동기로. _요구사항 7, 10.2_
+  - [x] 9.2 엔진 `screen`과 기록(`log`), 앱의 원래 화면 ↔ HAL 화면 전환, 배지, 글리치 연출(움직임 줄이기 존중). _요구사항 8, 9.3~9.4_
+  - [x] 9.3 HAL 인스펙터(H 키, `?inspector=1`). _요구사항 9_
+  - [x] 9.4 키오스크 몸체(NFC 자리, 카드 리더기, 영수증, `?frame=0`). _요구사항 10_
+  - [x] 9.5 테스트: 엔진 `test/screen.test.ts`(10개, 속성 300번 포함), 앱 `test/app.test.tsx`(10개), 카페 `test/vendorUi.test.tsx`(5개), 버거 `test/vendorUi.test.tsx`(4개). _요구사항 11_
+  - [x] 9.6 문서: 이 Spec, design.md 끝 절, README.
+- [x] 10. 마무리 단계
+  - [x] 10.1 `kiosks/burger` 패키지로 버거 원래 화면 옮김, `ports/burger`는 어댑터·POS 흉내내기만(PCT 9/9).
+  - [x] 10.2 원래 화면 `onCartChange`와 HAL 전환 때 버린 주문 안내(앱 테스트 4개).
+  - [x] 10.3 ui-shell: 처음 메뉴 화면의 첫 분류, 알레르기 이름표(테스트 2개, 기존 예시 테스트를 새 동작에 맞춤).
+  - [x] 10.4 버거 배지 위치.
 ## 하지 않은 것
 - Playwright 두 화면 테스트(열린 질문 3). Node 끝에서 끝 테스트로 대신했다.
 - 실제 결제 연동, 실제 POS 포트(해커톤 범위 밖).

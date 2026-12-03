@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { IntentAction, PricedCart } from '@phantom-hal/protocol';
-import { UiShell } from '../src/index';
+import { EN_LABELS, UiShell } from '../src/index';
 import type { UiShellProps } from '../src/index';
 import { baseState, cafeMenu, cartLines, cartPricing } from './fixtures';
 import { click, mount } from './helpers';
@@ -79,19 +79,14 @@ describe('DOM 모양', () => {
   });
 
   it('목록은 ul/li이고 항목과 금액에 기계가 읽는 data-id, data-amount가 있다', () => {
-    const { container } = render();
+    const { container } = render({ stateOverrides: { screen: { categoryId: 'bread', itemId: null } } });
     const items = [...container.querySelectorAll('ul.items > li')];
-    expect(items.map((li) => li.getAttribute('data-id'))).toEqual(['americano', 'latte', 'bagel', 'sold']);
-    expect([...container.querySelectorAll('ul.items [data-amount]')].map((el) => el.getAttribute('data-amount'))).toEqual([
-      '4500',
-      '5000',
-      '3000',
-      '2000',
-    ]);
+    expect(items.map((li) => li.getAttribute('data-id'))).toEqual(['bagel', 'sold']);
+    expect([...container.querySelectorAll('ul.items [data-amount]')].map((el) => el.getAttribute('data-amount'))).toEqual(['3000', '2000']);
   });
 
   it('누를 수 있는 것은 button이고, 비활성은 disabled다', () => {
-    const { container } = render({ onVoiceOrder: undefined, onHelp: undefined });
+    const { container } = render({ onVoiceOrder: undefined, onHelp: undefined, stateOverrides: { screen: { categoryId: 'bread', itemId: null } } });
     for (const label of ['말로 주문', '도와줘']) expect(button(container, label).disabled).toBe(true);
     expect(button(container, '담은 것').disabled).toBe(false);
     expect(button(container, '품절 빵').disabled).toBe(true);
@@ -123,6 +118,20 @@ describe('DOM 모양', () => {
   });
 });
 
+describe('[설계서 보완] 마무리 단계', () => {
+  it('처음 메뉴 화면은 첫 분류 탭이 골라져 있고 그 분류의 항목만 보인다', () => {
+    const { container } = render();
+    expect(button(container, '커피').className).toContain('selected');
+    expect(button(container, '빵').className).not.toContain('selected');
+    expect([...container.querySelectorAll('ul.items > li')].map((li) => li.getAttribute('data-id'))).toEqual(['americano', 'latte']);
+  });
+  it('항목 화면의 알레르기에 이름표가 붙는다(한국어 "알레르기:", 영어 "Allergens:")', () => {
+    const ko = render({ stateOverrides: { screen: { categoryId: 'coffee', itemId: 'latte' } } });
+    expect(ko.container.querySelector('.allergens')?.textContent).toBe('알레르기: 우유');
+    const en = render({ stateOverrides: { screen: { categoryId: 'coffee', itemId: 'latte' }, lang: 'en' }, labels: EN_LABELS });
+    expect(en.container.querySelector('.allergens .allergens-label')?.textContent).toBe('Allergens:');
+  });
+});
 describe('누르면 intent가 나간다', () => {
   it('분류 탭과 항목', () => {
     const { container, onIntent } = render();
@@ -137,7 +146,7 @@ describe('누르면 intent가 나간다', () => {
   });
 
   it('품절 항목을 눌러도 아무 일도 없다', () => {
-    const { container, onIntent } = render();
+    const { container, onIntent } = render({ stateOverrides: { screen: { categoryId: 'bread', itemId: null } } });
     click(button(container, '품절 빵'));
     expect(onIntent).not.toHaveBeenCalled();
   });

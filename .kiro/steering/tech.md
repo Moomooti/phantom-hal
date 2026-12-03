@@ -54,7 +54,8 @@
 - 표준 메뉴 항목은 선택 필드 `i18n: { [lang]: { name?, description? } }`를 가질 수 있다. 화면과 도우미는 세션 언어의 값을 쓰고 없으면 가게 언어(`itemName`, `itemDescription`).
 - 도우미 물음(`assistantPrompt`)은 `base`(담을 항목·그룹·옵션·수량)를 담는다. 키오스크 화면에서 보기를 고르면 키오스크가 `addItem`으로 담고, 키오스크의 `addItem`·`navigate`가 물음을 지운다.
 - 데모 키오스크는 카페(`kiosks/cafe` 가상 POS + `ports/cafe`)다. 버거는 자료(`vendors/burger`)만 있고 포트는 훅 시연에서 만든다. 영화관은 범위에서 뺐다.
-- 실행: `pnpm relay`, `pnpm kiosk`(5173, `?demo=1`이면 데모 조절판), `pnpm phone`(5174). 폰 앱의 Vite는 `--configLoader runner`로 돈다(설정이 워크스페이스 TypeScript 패키지를 쓰기 때문).
+- 실행: `pnpm relay`, `pnpm kiosk`(5173, `?demo=1`이면 데모 조절판, `?inspector=1`이나 H 키면 HAL 인스펙터, `?frame=0`이면 키오스크 몸체 없음), `pnpm phone`(5174).
+- 가게의 원래 화면(vendor UI): 세션이 없을 때 뜨고 POS를 직접 부른다(카페 `kiosks/cafe`의 `CafeVendorUi`, 버거 `kiosks/burger`의 `BurgerVendorUi`). `ports/burger`는 어댑터와 POS 흉내내기만 두고 protocol만 쓴다. 원래 화면에서 담던 주문은 버리고, 있었으면 HAL 화면에 "진행 중이던 주문은 취소됐어요" 한 줄. 엔진 `EngineView.screen`(`vendor`/`pairing`/`hal`)이 원래 화면과 HAL 화면을 고른다. 폰 앱의 Vite는 `--configLoader runner`로 돈다(설정이 워크스페이스 TypeScript 패키지를 쓰기 때문).
 - 금액: 키오스크가 장바구니가 바뀔 때마다 포트 `priceCart`로 계산해 세션 상태 `pricing`에 담아 양쪽에 보낸다. session-sync는 `pricingNeeded { revision }`으로 계산이 필요함을 알리고 `applyPricing`으로 결과를 받는다(장바구니가 그사이 바뀌었으면 버림). 금액이 없으면 금액 확인을 받지 않는다.
 - `welcome`은 표준 메뉴(`menu`)를 담는다. 메뉴 항목은 선택 필드 `imageUrl`(사진)을 가질 수 있다. 이름 `checkout`은 포트 함수 `startPayment`와 구분하려고 정했다.
 - 모드: `senior`, `lowVision`, `traveler`, `easy`.

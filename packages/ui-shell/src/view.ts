@@ -139,6 +139,8 @@ export interface ItemDetail {
   name: string;
   description: string;
   allergens: string[];
+  /** [설계서 보완] 알레르기 앞의 이름표("알레르기:" / "Allergens:"). */
+  allergensLabel: string;
   /** 사진 주소. 없거나 안전하지 않은 주소이면 null이다. */
   imageUrl: string | null;
   price: Money;
@@ -585,6 +587,7 @@ export function buildView(input: ShellInput): ShellView {
           name: itemName(item, state.lang),
           description: itemDescription(item, state.lang),
           allergens: [...item.allergens],
+          allergensLabel: labels.allergens,
           imageUrl: safeImageUrl(item.imageUrl),
           price: money(item.price),
           soldOut: item.soldOut,
@@ -621,7 +624,8 @@ export function buildView(input: ShellInput): ShellView {
       };
     } else {
       // 6. 메뉴 화면
-      const categoryId = state.screen.categoryId;
+      // [설계서 보완] 분류를 아직 고르지 않았으면 첫 번째 분류가 골라진 것으로 보고 그 분류만 보인다.
+      const categoryId = state.screen.categoryId ?? menu.categories[0]?.id ?? null;
       const inCategory = menu.items.filter((candidate) => categoryId === null || candidate.category === categoryId);
       const size = PAGE_SIZE[layout];
       const pageCount = listStyle ? 1 : Math.max(1, Math.ceil(inCategory.length / size));

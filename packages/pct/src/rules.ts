@@ -301,7 +301,7 @@ const rule7: PctRule<{ steps: Step7[] }> = {
 /** 언어에 따라 달라질 수 있는 글 열쇠. 이것을 지운 화면은 언어와 상관없이 같아야 한다. */
 const TEXT_KEYS = new Set([
   'name', 'label', 'text', 'description', 'title', 'accessibleName', 'optionNames', 'allergens', 'emptyText',
-  'amountCheckingText', 'orderTypeTitle', 'orderNumberLabel', 'waitingText', 'message', 'converted', 'hint',
+  'amountCheckingText', 'orderTypeTitle', 'orderNumberLabel', 'allergensLabel', 'waitingText', 'message', 'converted', 'hint',
 ]);
 function stripText(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(stripText);

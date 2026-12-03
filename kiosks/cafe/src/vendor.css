@@ -1,0 +1,102 @@
+/*
+ * 하루카페의 원래 키오스크 화면(vendor UI). 일부러 HAL 화면과 다르게: 세로형, 갈색 톤, 작은 글씨, 빽빽한 탭.
+ * 모든 규칙은 .vendor-cafe 안에서만 적용된다.
+ */
+.vendor-cafe {
+  --vc-brown: #5b3a29;
+  --vc-cream: #fbf6ef;
+  --vc-line: #e5d9cb;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 100vh;
+  background: var(--vc-cream);
+  color: #2b211b;
+  font-size: 13px;
+  font-family: "Malgun Gothic", "Apple SD Gothic Neo", sans-serif;
+  overflow: hidden;
+}
+.kiosk-screen .vendor-cafe { min-height: 100%; }
+.vendor-cafe button {
+  font: inherit;
+  min-height: 0;
+  padding: 6px 10px;
+  border-radius: 4px;
+  border: 1px solid var(--vc-line);
+  background: #fff;
+  color: inherit;
+}
+.vendor-cafe button:disabled { opacity: 0.45; }
+.vendor-cafe .vc-top { display: flex; justify-content: space-between; align-items: center; padding: 8px 12px; background: var(--vc-brown); color: #fff; }
+.vendor-cafe .vc-logo { font-weight: 800; letter-spacing: 0.15em; }
+.vendor-cafe .vc-store { font-size: 11px; opacity: 0.85; }
+.vendor-cafe .vc-banner {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  height: 120px;
+  padding: 18px 16px;
+  background: linear-gradient(120deg, #c9a27a, #7a5038);
+  color: #fff;
+  position: relative;
+}
+.vendor-cafe .vc-banner strong { font-size: 18px; }
+.vendor-cafe .vc-dots { position: absolute; bottom: 8px; right: 12px; display: flex; gap: 4px; }
+.vendor-cafe .vc-dots i { width: 6px; height: 6px; border-radius: 50%; background: rgba(255, 255, 255, 0.4); }
+.vendor-cafe .vc-dots i.on { background: #fff; }
+.vendor-cafe .vc-tabs { display: flex; gap: 2px; overflow-x: auto; padding: 6px; background: #fff; border-bottom: 1px solid var(--vc-line); }
+.vendor-cafe .vc-tabs button { border: 0; white-space: nowrap; padding: 6px 9px; }
+.vendor-cafe .vc-tabs button.on { background: var(--vc-brown); color: #fff; }
+.vendor-cafe .vc-grid {
+  flex: 1;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  align-content: start;
+  gap: 8px;
+  padding: 10px;
+  overflow-y: auto;
+}
+.vendor-cafe .vc-empty { grid-column: 1 / -1; color: #6b5b50; text-align: center; padding: 40px 0; }
+.vendor-cafe .vc-item { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px 4px; }
+.vendor-cafe .vc-thumb { width: 52px; height: 52px; border-radius: 50%; display: grid; place-items: center; background: #efe3d4; color: var(--vc-brown); font-weight: 700; }
+.vendor-cafe .vc-name { font-weight: 600; text-align: center; }
+.vendor-cafe .vc-price { color: #8a5a3c; font-size: 12px; }
+.vendor-cafe .vc-item.sold .vc-price { color: #a3261d; }
+.vendor-cafe .vc-cart { border-top: 2px solid var(--vc-brown); background: #fff; padding: 8px 10px; display: flex; flex-direction: column; gap: 6px; }
+.vendor-cafe .vc-cart-list { display: flex; flex-wrap: wrap; gap: 4px; min-height: 28px; }
+.vendor-cafe .vc-muted { color: #6b5b50; }
+.vendor-cafe .vc-chip { display: inline-flex; align-items: center; gap: 4px; background: #f3ebe1; border-radius: 3px; padding: 2px 6px; }
+.vendor-cafe .vc-chip button { border: 0; padding: 0 2px; background: transparent; }
+.vendor-cafe .vc-cart-sum { display: flex; justify-content: space-between; align-items: center; }
+.vendor-cafe .vc-cart-sum strong { font-size: 16px; margin-left: 6px; }
+.vendor-cafe .vc-pay { background: var(--vc-brown); color: #fff; border-color: var(--vc-brown); padding: 10px 26px; font-weight: 700; }
+.vendor-cafe .vc-modal {
+  position: absolute;
+  left: 50%;
+  top: calc(20% + var(--depth, 0) * 22px);
+  transform: translateX(calc(-50% + var(--depth, 0) * 10px));
+  width: min(86%, 380px);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  background: #fff;
+  border: 1px solid var(--vc-line);
+  border-radius: 6px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25);
+  z-index: 10;
+}
+.vendor-cafe .vc-modal.under { filter: brightness(0.92); pointer-events: none; }
+.vendor-cafe .vc-modal-head { display: flex; align-items: center; gap: 8px; border-bottom: 1px solid var(--vc-line); padding-bottom: 6px; }
+.vendor-cafe .vc-modal-head span { flex: 1; color: #6b5b50; font-size: 12px; }
+.vendor-cafe .vc-modal-head button { border: 0; }
+.vendor-cafe .vc-options { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; }
+.vendor-cafe .vc-options button { padding: 10px; }
+.vendor-cafe .vc-options button.on { border-color: var(--vc-brown); background: #f3ebe1; font-weight: 700; }
+.vendor-cafe .vc-next { background: var(--vc-brown); color: #fff; border-color: var(--vc-brown); padding: 10px; font-weight: 700; }
+.vendor-cafe .vc-back { border: 0; color: #6b5b50; text-decoration: underline; background: transparent; }
+.vendor-cafe .vc-qty { display: flex; align-items: center; justify-content: center; gap: 16px; font-size: 18px; }
+.vendor-cafe .vc-qty button { width: 40px; height: 40px; }
+.vendor-cafe .vc-done { align-items: center; text-align: center; }
+.vendor-cafe .vc-done strong { font-size: 34px; color: var(--vc-brown); }

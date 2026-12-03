@@ -5,7 +5,8 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./menu.json": "./menu.json"
+    "./menu.json": "./menu.json",
+    "./vendor.css": "./src/vendor.css"
   },
   "scripts": {
     "test": "vitest run --passWithNoTests",
@@ -14,8 +15,16 @@
   "dependencies": {
     "@phantom-hal/protocol": "workspace:*"
   },
+  "peerDependencies": {
+    "react": "^19.0.0"
+  },
   "devDependencies": {
     "@types/node": "^22.20.7",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "jsdom": "^31.0.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
     "typescript": "^7.0.2",
     "vitest": "^5.1.2"
   }

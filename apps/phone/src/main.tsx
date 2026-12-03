@@ -12,7 +12,9 @@ import { webSocketLink } from './wsLink';
 const params = new URLSearchParams(location.search);
 const kioskId = params.get('k');
 const qrCode = params.get('q') ?? undefined;
-const relayUrl = (import.meta.env.VITE_RELAY_URL as string | undefined) ?? `ws://${location.hostname}:8787`;
+// relay 주소: 폰 앱을 연 호스트(키오스크 QR에 담긴 노트북 LAN IP). 비어 있는 VITE_RELAY_URL은 무시한다.
+const envRelay = (import.meta.env.VITE_RELAY_URL as string | undefined)?.trim();
+const relayUrl = envRelay || `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.hostname}:8787`;
 
 function storage() {
   try {

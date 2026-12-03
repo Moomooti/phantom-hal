@@ -44,8 +44,8 @@ export function createPort(pos: PosMock): Port {
       return { orderNumber: `B-${number.padStart(3, '0')}` };
     },
 
-    async startPayment(_request: PaymentRequest): Promise<PaymentOutcome> {
-      const status = pos.charge();
+    async startPayment(request: PaymentRequest): Promise<PaymentOutcome> {
+      const status = await pos.charge(request.method === 'payOnPhone' ? 'phone' : 'card');
       if (status === 'approved') return { ok: true, approval: { pos: 'burger' } };
       return { ok: false, reason: failures.has(status) ? (status as PaymentFailureReason) : 'error' };
     },

@@ -43,6 +43,54 @@ export interface CafePosOptions {
   wait?: (ms: number) => Promise<void>;
 }
 
+/**
+ * 가상 카드 리더기. 켜져 있으면 카드 결제가 `tap()`을 기다린다(60초가 지나면 시간 초과).
+ * 카드 번호 같은 것은 없다. 누른 사실만 있다.
+ */
+export class CardReader {
+  enabled = false;
+  timeoutMs = 60_000;
+  private resolve: ((tapped: boolean) => void) | null = null;
+  private readonly listeners = new Set<() => void>();
+
+  get waiting(): boolean {
+    return this.resolve !== null;
+  }
+
+  waitForTap(wait: (ms: number) => Promise<void>): Promise<boolean> {
+    this.resolve?.(false);
+    return new Promise<boolean>((resolve) => {
+      this.resolve = resolve;
+      this.emit();
+      void wait(this.timeoutMs).then(() => this.finish(resolve, false));
+    });
+  }
+
+  /** 리더기를 눌렀다. 기다리는 결제가 없으면 아무 일도 없다. */
+  tap(): boolean {
+    const resolve = this.resolve;
+    if (resolve === null) return false;
+    this.finish(resolve, true);
+    return true;
+  }
+
+  subscribe(listener: () => void): () => void {
+    this.listeners.add(listener);
+    return () => this.listeners.delete(listener);
+  }
+
+  private finish(resolve: (tapped: boolean) => void, tapped: boolean): void {
+    if (this.resolve !== resolve) return;
+    this.resolve = null;
+    resolve(tapped);
+    this.emit();
+  }
+
+  private emit(): void {
+    for (const listener of this.listeners) listener();
+  }
+}
+
 export class CafePos {
   private menu: Menu = structuredClone(CAFE_MENU);
   private readonly placed: CafeOrder[] = [];
@@ -75,13 +123,24 @@ export class CafePos {
     return lines.reduce((sum, line) => sum + this.unitPrice(line) * line.qty, 0);
   }
 
-  /** 결제(가상). 카드 단말기(`card`) 또는 폰 간편결제(`phone`). */
-  async charge(_request: { channel: 'card' | 'phone'; total: number }): Promise<{ status: CafeChargeStatus }> {
-    if (this.chargeDelayMs > 0) await this.wait(this.chargeDelayMs);
+  /**
+   * 결제(가상). 카드 단말기(`card`) 또는 폰 간편결제(`phone`).
+   * 카드 리더기가 켜져 있으면(`cardReader.enabled`, 키오스크 몸체 화면) 카드 결제는 리더기를 누를 때까지 기다린다.
+   */
+  async charge(request: { channel: 'card' | 'phone'; total: number }): Promise<{ status: CafeChargeStatus }> {
+    if (request.channel === 'card' && this.cardReader.enabled) {
+      const tapped = await this.cardReader.waitForTap(this.wait);
+      if (!tapped) return { status: 'timeout' };
+    } else if (this.chargeDelayMs > 0) {
+      await this.wait(this.chargeDelayMs);
+    }
     const status = this.demo.nextCharge;
     this.demo.nextCharge = 'approved';
     return { status };
   }
+
+  /** 가상 카드 리더기. 키오스크 몸체의 리더기를 누르면 `tap()`. */
+  readonly cardReader = new CardReader();
 
   /** 주문 넣기. 결제가 끝난 주문만 넣어야 한다(포트의 책임). */
   async placeOrder(order: { lines: CafeLine[]; takeout: boolean }): Promise<{ orderNo: string }> {

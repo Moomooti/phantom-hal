@@ -112,7 +112,7 @@ function ShellFrame({ view, run }: { view: ShellView; run: Run }) {
     const { title, code, button, hint } = view.content;
     return (
       <div className={className(view)} data-layout={view.layout}>
-        <main aria-live="polite">
+        <main aria-live="polite" className="screen-pairing">
           <h1>{title}</h1>
           <output className="pairing-code">{code}</output>
           {button !== null && <Btn button={button} run={run} className="primary" />}
@@ -129,7 +129,8 @@ function ShellFrame({ view, run }: { view: ShellView; run: Run }) {
         {view.cover !== null && <Btn button={view.cover} run={run} />}
         {view.header !== null && <Btn button={view.header} run={run} />}
       </header>
-      <main>
+      {/* 화면 종류(browse, item, cart, confirmCart, …)를 클래스로 달아 스타일이 화면마다 모양을 정한다. */}
+      <main className={`screen-${view.content.kind}`}>
         <ContentView content={view.content} run={run} />
       </main>
       <footer>
@@ -242,7 +243,7 @@ function ContentView({ content, run }: { content: Content; run: Run }): ReactNod
           </nav>
           <ul className="items">
             {content.items.map((item) => (
-              <li key={item.id} data-id={item.id}>
+              <li key={item.id} data-id={item.id} className={item.soldOut ? 'card is-sold-out' : 'card'}>
                 {item.imageUrl !== null && <img className="photo" src={item.imageUrl} alt="" loading="lazy" />}
                 <Btn button={item.button} run={run} label={item.accessibleName} />
                 <MoneyText money={item.price} />
@@ -269,7 +270,7 @@ function ContentView({ content, run }: { content: Content; run: Run }): ReactNod
           {item.imageUrl !== null && <img className="photo" src={item.imageUrl} alt="" />}
           <h2>{item.name}</h2>
           <p>{item.description}</p>
-          {item.allergens.length > 0 && <p className="allergens">{item.allergens.join(', ')}</p>}
+          {item.allergens.length > 0 && <p className="allergens"><span className="allergens-label">{item.allergensLabel}</span> {item.allergens.join(', ')}</p>}
           <MoneyText money={item.price} />
           {item.groups.map((group) => (
             <fieldset key={group.id} data-id={group.id} data-satisfied={group.satisfied}>
@@ -315,7 +316,7 @@ function ContentView({ content, run }: { content: Content; run: Run }): ReactNod
                 {line.plus !== null && <Btn button={line.plus} run={run} label="+" />}
                 {line.amount !== null && <MoneyText money={line.amount} />}
                 {line.discount !== null && <span className="discount"><MoneyText money={line.discount} /></span>}
-                {line.remove !== null && <Btn button={line.remove} run={run} />}
+                {line.remove !== null && <Btn button={line.remove} run={run} className="quiet" />}
               </li>
             ))}
           </ul>

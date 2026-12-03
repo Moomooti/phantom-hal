@@ -82,3 +82,22 @@ class PhoneController {
 - 폰: 가짜 링크·대체 LLM으로 연결, "담을까요?", 물음 흐름, 이력, 그만, 재접속.
 - 끝에서 끝(Node): relay + 엔진 + 폰 컨트롤러.
 - 속성(300번): 무작위 조작 뒤 엔진의 상태와 폰의 상태가 같고, 끝나면 남는 것이 없다.
+
+## 실제 키오스크 데모 (요구사항 7~11)
+```ts
+type EngineScreen = 'vendor' | 'pairing' | 'hal';
+interface EngineView { menu; qrCode; state; paymentResult; screen: EngineScreen; log: readonly EngineLogEntry[] }
+type EngineLogEntry = { seq; at } & (
+  | { event: 'join'; via: 'nfc' | 'qr' | 'kiosk' | 'reconnect'; rejected?: 'busy' | 'expired' }
+  | { event: 'intent'; from: 'phone' | 'kiosk'; kind; discarded? }
+  | { event: 'state'; version } | { event: 'priceCart'; total: number | null }
+  | { event: 'paymentResult'; success; orderNumber?; reason? } | { event: 'end'; reason });
+interface StoreSetup { name; port; demo; Vendor: ComponentType<{ onOrderComplete? }>; orientation; portName; cardReader; lastOrder() }
+```
+- `screen`은 `snapshot()`에서 주인 세션으로 정한다: 없음 → `vendor`, `pairing.status === 'pending'` → `pairing`, 그 밖 → `hal`.
+- 기록: `apply`가 내보내는 `state`·`welcome`의 버전(같은 버전은 한 번), 폰·키오스크로 가는 `end`(거부용 `joiner`의 `end`는 join 기록의 `rejected`로)를 남긴다. join, intent, priceCart, paymentResult는 그 자리에서 남긴다. 정리(`cleanUp`) 때 paymentResult의 주문번호를 지운다.
+- 앱(`src/ui/App.tsx`): `kiosk-screen`(`data-screen`) 안에 `hal`이면 `.hal-layer` 안의 `UiShell`, 아니면 `store.Vendor`와 배지(`vendor`) 또는 `.pairing-layer` 안의 `UiShell`(`pairing`). 원래 화면은 `pairing` 동안 그대로 남는다.
+- 빙의 연출은 CSS(`src/kiosk.css`)만 쓴다. `.hal-layer`가 새로 그려질 때 글리치(`clip-path`, `hue-rotate`, 흔들림)와 유령 막(`::after`)이 0.9초 돈다. `prefers-reduced-motion: reduce`에서는 꺼진다.
+- 화면 상자: `.kiosk-screen`에 `transform`을 걸어 ui-shell의 `position: fixed`(바닥 버튼, 겹침 화면)가 화면 안에 머물게 하고, 안쪽 `.kiosk-viewport`가 스크롤한다. 몸체가 있으면 설계 크기로 그리고 `scale()`로 창에 맞춘다.
+- 카드 리더기: `CardReader`(카페)·`MockCardReader`(버거). `enabled`면 `charge('card')`가 `waitForTap()`을 기다리고, `tap()`이 승인, 제한 시간이 `timeout`. 카드 번호 같은 값은 없다. 몸체(`KioskFrame`)는 `subscribe`로 대기 중을 보고 버튼을 켠다.
+- 영수증: `paymentResult.success`의 주문번호나 원래 화면의 `onOrderComplete`로 찍는다. 인스펙터의 POS 층은 그때 `store.lastOrder()`를 다시 읽는다.

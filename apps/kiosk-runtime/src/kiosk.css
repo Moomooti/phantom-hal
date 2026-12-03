@@ -1,0 +1,195 @@
+/*
+ * 키오스크 앱의 겉: 화면 상자, 빙의 전환, 폰 배지, HAL 인스펙터, 키오스크 몸체. [설계서 보완]
+ * 화면 안(ui-shell, 가게 원래 화면)의 모양은 각자의 CSS가 정한다.
+ */
+.kiosk-page { display: flex; align-items: stretch; min-height: 100vh; }
+.kiosk-page:has(.kiosk-body) { align-items: center; justify-content: center; gap: 24px; padding: 20px; background: radial-gradient(circle at 50% 20%, #3a3f47, #15171a 70%); }
+
+/* ── 화면 상자 ── 안의 position: fixed(바닥 버튼, 겹침 화면)가 화면 안에 머물도록 transform으로 담는다. */
+.kiosk-screen-box { position: relative; flex: none; }
+.kiosk-screen-box.is-bare { flex: 1; height: 100vh; }
+.kiosk-screen { position: relative; overflow: hidden; transform: translateZ(0); transform-origin: 0 0; background: var(--bg, #fff); }
+.kiosk-screen-box.is-bare .kiosk-screen { width: 100%; height: 100%; }
+.kiosk-viewport { position: absolute; inset: 0; overflow: auto; }
+.kiosk-screen .ui-shell,
+.kiosk-screen .ui-shell .screen-pairing,
+.kiosk-screen .ui-shell.is-covered,
+.kiosk-screen .vendor-cafe,
+.kiosk-screen .vendor-burger { min-height: 100%; }
+.kiosk-screen .vendor-cafe, .kiosk-screen .vendor-burger { height: 100%; }
+
+/* ── 빙의 전환: 원래 화면이 지지직 떨리다 사라지고 HAL 화면이 떠오른다 ── */
+.hal-layer { min-height: 100%; animation: hal-possess 0.9s steps(1, end) both, hal-rise 0.9s ease-out both; }
+.hal-layer::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  pointer-events: none;
+  background:
+    repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.07) 0 2px, transparent 2px 5px),
+    radial-gradient(circle at 50% 45%, rgba(170, 255, 230, 0.55), rgba(10, 30, 28, 0.85) 70%);
+  mix-blend-mode: screen;
+  animation: hal-ghost 0.9s ease-out both;
+}
+@keyframes hal-possess {
+  0% { transform: translate(0, 0); filter: hue-rotate(0deg) saturate(1); clip-path: inset(0 0 0 0); }
+  12% { transform: translate(-6px, 2px); filter: hue-rotate(90deg) saturate(3); clip-path: inset(18% 0 52% 0); }
+  24% { transform: translate(5px, -3px); filter: hue-rotate(-60deg) saturate(2); clip-path: inset(60% 0 8% 0); }
+  36% { transform: translate(-3px, 0); filter: invert(1); clip-path: inset(0 0 70% 0); }
+  48% { transform: translate(2px, 1px); filter: hue-rotate(30deg); clip-path: inset(30% 0 30% 0); }
+  60%, 100% { transform: none; filter: none; clip-path: none; }
+}
+@keyframes hal-rise { from { opacity: 0.2; } to { opacity: 1; } }
+@keyframes hal-ghost { 0% { opacity: 1; } 55% { opacity: 0.6; } 100% { opacity: 0; } }
+/* 원래 화면으로 돌아올 때는 조용히 */
+.kiosk-screen[data-screen="vendor"] .kiosk-viewport > :first-child { animation: hal-release 0.4s ease-out both; }
+@keyframes hal-release { from { opacity: 0; } to { opacity: 1; } }
+/* 움직임 줄이기: 바로 바뀐다 */
+@media (prefers-reduced-motion: reduce) {
+  .hal-layer, .hal-layer::after, .kiosk-screen[data-screen="vendor"] .kiosk-viewport > :first-child { animation: none; }
+  .hal-layer::after { display: none; }
+}
+
+/* 원래 화면에서 담던 주문을 버렸다는 한 줄 */
+.hal-notice {
+  position: fixed;
+  top: 5.2rem;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 8;
+  margin: 0;
+  padding: 0.7rem 1.2rem;
+  max-width: 90%;
+  background: #1f2328;
+  color: #fff;
+  border-radius: 12px;
+  font-size: 1.2rem;
+  font-weight: 700;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.3);
+}
+
+/* NFC 확인 대기: 원래 화면 위에 확인 화면만 겹친다 */
+.pairing-layer { position: absolute; inset: 0; z-index: 25; background: rgba(255, 255, 255, 0.97); overflow: auto; }
+
+/* ── 폰 배지(원래 화면 위 오른쪽 아래) ── */
+.hal-badge {
+  position: absolute;
+  right: 14px;
+  bottom: 14px;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+  width: 150px;
+  padding: 10px;
+  background: #0b5f5a;
+  color: #fff;
+  border-radius: 14px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+  font-family: system-ui, "Malgun Gothic", sans-serif;
+  font-size: 14px;
+}
+/* 가게 화면의 버튼을 가리지 않는 자리: 카페(세로)는 장바구니 줄 위, 버거(가로)는 메뉴 칸의 오른쪽 아래(왼쪽 분류 막대와 오른쪽 주문 내역 사이) */
+.kiosk-screen.orient-portrait .hal-badge { bottom: 110px; }
+.kiosk-screen.orient-landscape .hal-badge { right: 274px; }
+.hal-badge button { font: inherit; border-radius: 10px; cursor: pointer; }
+.hal-badge-title { background: transparent; color: #fff; border: 0; font-weight: 800; text-align: left; padding: 2px; }
+.hal-badge-qr { width: 100%; height: auto; background: #fff; border-radius: 8px; image-rendering: pixelated; }
+.hal-badge.is-open { width: 320px; }
+.hal-badge-easy { background: #fff; color: #0b5f5a; border: 0; padding: 8px; font-weight: 700; }
+
+/* ── HAL 인스펙터 ── */
+.hal-inspector {
+  flex: none;
+  width: 340px;
+  max-height: calc(100vh - 40px);
+  overflow-y: auto;
+  padding: 14px;
+  background: #101418;
+  color: #d8e6e3;
+  border-radius: 12px;
+  font: 13px/1.45 ui-monospace, "Cascadia Mono", Consolas, monospace;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.4);
+}
+.kiosk-page:not(:has(.kiosk-body)) .hal-inspector { border-radius: 0; max-height: 100vh; position: sticky; top: 0; }
+.hal-inspector h2 { margin: 0 0 10px; font-size: 15px; color: #7fe3c9; }
+.hal-inspector h3 { margin: 14px 0 6px; font-size: 13px; color: #7fe3c9; }
+.hal-layers { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.hal-layers li { display: flex; flex-direction: column; padding: 8px 10px; border: 1px solid #2a343b; border-radius: 8px; background: #161c21; opacity: 0.6; }
+.hal-layers li.is-live { opacity: 1; border-color: #3f8f7f; }
+.hal-layers .layer-name { font-weight: 700; color: #fff; }
+.hal-log { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.hal-log li { padding: 2px 6px; border-left: 3px solid #2a343b; }
+.hal-log li[data-event="intent"] { border-color: #6aa7ff; }
+.hal-log li[data-event="state"] { border-color: #7fe3c9; }
+.hal-log li[data-event="priceCart"] { border-color: #ffd166; }
+.hal-log li[data-event="paymentResult"] { border-color: #ef476f; }
+.hal-log li[data-event="join"], .hal-log li[data-event="end"] { border-color: #c77dff; }
+
+/* ── 키오스크 몸체 ── */
+.kiosk-body {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  padding: 16px 24px 22px;
+  background: linear-gradient(180deg, #e9ecef, #c5cbd1);
+  border-radius: 28px 28px 14px 14px;
+  box-shadow: inset 0 2px 0 #fff, 0 24px 60px rgba(0, 0, 0, 0.55);
+}
+.kiosk-body .kiosk-screen-box { border: 10px solid #1b1e22; border-radius: 10px; box-sizing: content-box; }
+.kiosk-nfc {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 44px;
+  padding: 0 18px;
+  background: #1b1e22;
+  color: #9fe8d6;
+  border-radius: 22px;
+  font: 600 14px system-ui, "Malgun Gothic", sans-serif;
+}
+.kiosk-nfc .nfc-mark { letter-spacing: -3px; font-weight: 900; transform: rotate(-90deg) scaleX(0.6); }
+.kiosk-nfc.is-pairing { box-shadow: 0 0 0 3px #7fe3c9; animation: nfc-pulse 1.2s ease-in-out infinite; }
+@keyframes nfc-pulse { 50% { box-shadow: 0 0 0 7px rgba(127, 227, 201, 0.35); } }
+.kiosk-hardware { display: flex; gap: 22px; align-items: flex-start; height: 140px; }
+.card-reader {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  width: 190px;
+  padding: 12px;
+  background: #2a2e33;
+  color: #cfd5da;
+  border: 0;
+  border-radius: 12px;
+  font: 600 13px system-ui, "Malgun Gothic", sans-serif;
+  cursor: pointer;
+}
+.card-reader:disabled { cursor: default; opacity: 1; }
+.card-reader .card-slot { width: 120px; height: 10px; border-radius: 5px; background: #0d0f11; box-shadow: inset 0 2px 3px #000; }
+.card-reader.is-waiting { color: #fff; box-shadow: 0 0 0 3px #ffd166; animation: reader-blink 1s ease-in-out infinite; }
+@keyframes reader-blink { 50% { box-shadow: 0 0 0 6px rgba(255, 209, 102, 0.3); } }
+.receipt-printer { position: relative; width: 170px; height: 140px; display: flex; flex-direction: column; align-items: center; }
+.receipt-printer .printer-slot { width: 150px; height: 14px; border-radius: 4px; background: #2a2e33; box-shadow: inset 0 3px 4px #000; z-index: 1; }
+.receipt {
+  width: 124px;
+  margin-top: -4px;
+  padding: 10px 8px 14px;
+  background: #fffdf6;
+  color: #222;
+  text-align: center;
+  font: 12px ui-monospace, Consolas, monospace;
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.25);
+  border-bottom: 3px dashed #d9d4c4;
+  animation: receipt-print 1.6s steps(8, end) both;
+}
+.receipt strong { display: block; font-size: 22px; margin-top: 4px; }
+@keyframes receipt-print { from { clip-path: inset(0 0 100% 0); } to { clip-path: inset(0 0 0 0); } }
+@media (prefers-reduced-motion: reduce) {
+  .receipt, .card-reader.is-waiting, .kiosk-nfc.is-pairing { animation: none; }
+}
