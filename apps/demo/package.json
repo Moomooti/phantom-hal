@@ -1,0 +1,36 @@
+{
+  "name": "@phantom-hal/demo",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "test": "vitest run --passWithNoTests",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@phantom-hal/assistant": "workspace:*",
+    "@phantom-hal/kiosk-burger": "workspace:*",
+    "@phantom-hal/kiosk-cafe": "workspace:*",
+    "@phantom-hal/kiosk-runtime": "workspace:*",
+    "@phantom-hal/phone": "workspace:*",
+    "@phantom-hal/protocol": "workspace:*",
+    "@phantom-hal/relay": "workspace:*",
+    "@phantom-hal/session-sync": "workspace:*",
+    "@phantom-hal/ui-shell": "workspace:*",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.7",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "@vitejs/plugin-react": "^5.0.0",
+    "jsdom": "^31.0.1",
+    "typescript": "^7.0.2",
+    "vite": "^7.0.0",
+    "vitest": "^5.1.2"
+  }
+}

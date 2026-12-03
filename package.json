@@ -8,6 +8,7 @@
     "relay": "pnpm --filter @phantom-hal/relay start",
     "kiosk": "pnpm --filter @phantom-hal/kiosk-runtime dev",
     "phone": "pnpm --filter @phantom-hal/phone dev",
+    "demo": "pnpm --filter @phantom-hal/demo dev",
     "pct": "tsx packages/pct/src/cli.ts",
     "pct:all": "tsx packages/pct/src/all.ts",
     "recheck": "pnpm -s pct:all && pnpm -s -r --no-bail test",

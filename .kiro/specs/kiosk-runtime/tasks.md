@@ -48,6 +48,10 @@
   - [x] 10.2 원래 화면 `onCartChange`와 HAL 전환 때 버린 주문 안내(앱 테스트 4개).
   - [x] 10.3 ui-shell: 처음 메뉴 화면의 첫 분류, 알레르기 이름표(테스트 2개, 기존 예시 테스트를 새 동작에 맞춤).
   - [x] 10.4 버거 배지 위치.
+- [x] 11. 체험 페이지 (요구사항 12)
+  - [x] 11.1 `apps/demo`: 브라우저 안 relay, 키오스크 | 폰 배치, 위 막대와 안내 3줄.
+  - [x] 11.2 키오스크 `App`의 끼워 넣기 속성(`inspectorOpen`, `onToggleInspector`, `reserve`, `badgeQr`), 폰 `App`의 `textOnly`, 두 앱 패키지의 `exports`.
+  - [x] 11.3 테스트 11개, GitHub Actions Pages 배포.
 ## 하지 않은 것
 - Playwright 두 화면 테스트(열린 질문 3). Node 끝에서 끝 테스트로 대신했다.
 - 실제 결제 연동, 실제 POS 포트(해커톤 범위 밖).

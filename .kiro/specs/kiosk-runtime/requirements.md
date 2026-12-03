@@ -151,3 +151,15 @@
 | 항목 화면 알레르기 앞에 이름표 "알레르기:" / "Allergens:"(`labels.allergens`). | [설계서 보완] |
 | 버거 원래 화면의 폰 배지를 메뉴 칸 오른쪽 아래(분류 막대와 주문 내역 사이)로 옮겼다. | [안] |
 | PCT 8번이 글로 보는 필드에 `allergensLabel`(알레르기 이름표)을 더했다. 이름표는 언어마다 다른 글이고 id·금액·조작이 아니다. 카페·버거 포트 모두 9/9. | [설계서 보완] |
+
+## 체험 페이지 (apps/demo) **[설계서 보완]**
+사용자 요청: 제출 조건의 "작동하는 앱 URL". 심사위원이 폰 없이 바로 써 보는 페이지를 GitHub Pages에 올린다.
+
+### 12. 체험 페이지
+1. 한 화면 왼쪽에 키오스크(`kiosk-runtime`의 `App`, 몸체 포함), 오른쪽에 모바일 크기(390×780, 창에 맞춰 줄임)의 폰 앱(`phone`의 `App`). 좁은 창에서는 위아래로 놓는다.
+2. relay 대신 브라우저 안 relay(`apps/demo/src/memoryRelay.ts`). 메시지를 JSON 글로 바꿔 apps/relay의 검사(`parsePhoneText`, `parseKioskText`)를 지난 것만, apps/relay와 같은 규칙(키오스크가 `welcome`을 보낸 폰만 intent·end, 받아들이지 않은 폰에는 `end`만)으로 다음 차례에 전달한다. 저장하지 않는다.
+3. 위 막대: 가게 선택(카페/버거, `?store=`로 다시 엶), "📱 폰 대기"(그때의 QR 코드로 폰 앱을 엶), 인스펙터 토글, 한국어/English, 처음 온 사람을 위한 안내 3줄.
+4. LLM 키 없이 대체 LLM(`createKeywordLlm`). 폰 앱의 `textOnly`로 "말로 주문"을 글 입력으로 받는다. 안내의 예문은 대체 LLM으로 실제로 담긴다(테스트).
+5. 배지의 QR은 그리지 않는다(`badgeQr={false}`). 체험 중 QR은 30분마다 바뀐다. **[안]** **[임시]**
+6. GitHub Actions(`.github/workflows/pages.yml`): main 푸시마다 체험 페이지 테스트 → 빌드(base `/<저장소 이름>/`) → GitHub Pages.
+7. 검증: 브라우저 안 relay 규칙 3개, 엔진 + 폰 컨트롤러 + 브라우저 안 relay 3개(카페·버거, 한국어·영어 예문), 페이지(jsdom) 5개.

@@ -10,24 +10,25 @@ import type { CardReaderHandle, DemoControls, StoreSetup, VendorOrderInfo } from
  * [설계서 보완] 원래 화면 위의 작은 배지: "📱 폰을 대면 내 화면으로", QR(폰 주소와 한 번 쓰는 코드), 폰이 없을 때의 버튼.
  * 이전 손님의 정보나 모드 이름은 없다.
  */
-function PhoneBadge({ engine, phoneUrl, kioskId }: { engine: KioskEngine; phoneUrl: string; kioskId: string }) {
+function PhoneBadge({ engine, phoneUrl, kioskId, showQr }: { engine: KioskEngine; phoneUrl: string; kioskId: string; showQr: boolean }) {
   const view = engine.snapshot();
   const url = `${phoneUrl}/?k=${encodeURIComponent(kioskId)}&q=${encodeURIComponent(view.qrCode)}`;
   const [image, setImage] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
   useEffect(() => {
+    if (!showQr) return;
     let live = true;
     QRCode.toDataURL(url, { margin: 1, width: 480 }).then((data) => live && setImage(data), () => live && setImage(null));
     return () => {
       live = false;
     };
-  }, [url]);
+  }, [url, showQr]);
   return (
     <aside className={open ? 'hal-badge is-open' : 'hal-badge'} aria-label="폰으로 주문">
       <button type="button" className="hal-badge-title" aria-expanded={open} onClick={() => setOpen(!open)}>
         📱 폰을 대면 내 화면으로
       </button>
-      {image !== null && <img src={image} alt="폰으로 찍는 QR 코드" className="hal-badge-qr" />}
+      {showQr && image !== null && <img src={image} alt="폰으로 찍는 QR 코드" className="hal-badge-qr" />}
       <button type="button" className="hal-badge-easy" onClick={() => engine.startEasy()}>
         폰이 없으면 쉬운 화면
       </button>
@@ -209,13 +210,19 @@ export const SCREEN_SIZE: Record<StoreSetup['orientation'], { width: number; hei
 /** 몸체의 화면 밖 부분(NFC 자리, 카드 리더기·영수증, 테두리)과 인스펙터 폭. kiosk.css와 맞춘다. */
 const FRAME_CHROME = { width: 80, height: 260 };
 const INSPECTOR_WIDTH = 360;
+const NO_RESERVE = { width: 0, height: 0 };
 
-function useFitScale(enabled: boolean, inspector: boolean, orientation: StoreSetup['orientation']): number {
+function useFitScale(
+  enabled: boolean,
+  inspector: boolean,
+  orientation: StoreSetup['orientation'],
+  reserve: { width: number; height: number },
+): number {
   const measure = () => {
     if (!enabled || typeof window === 'undefined') return 1;
     const size = SCREEN_SIZE[orientation];
-    const width = window.innerWidth - FRAME_CHROME.width - (inspector ? INSPECTOR_WIDTH : 0);
-    const height = window.innerHeight - FRAME_CHROME.height;
+    const width = window.innerWidth - FRAME_CHROME.width - (inspector ? INSPECTOR_WIDTH : 0) - reserve.width;
+    const height = window.innerHeight - FRAME_CHROME.height - reserve.height;
     return Math.max(0.25, Math.min(1, width / size.width, height / size.height));
   };
   const [scale, setScale] = useState(measure);
@@ -225,7 +232,7 @@ function useFitScale(enabled: boolean, inspector: boolean, orientation: StoreSet
     window.addEventListener('resize', update);
     return () => window.removeEventListener('resize', update);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [enabled, inspector, orientation]);
+  }, [enabled, inspector, orientation, reserve.width, reserve.height]);
   return scale;
 }
 
@@ -237,8 +244,15 @@ export interface AppProps {
   demo: boolean;
   /** 처음에 인스펙터를 열지(?inspector=1). H 키로 언제든 바꾼다. */
   inspector: boolean;
-  /** 키오스크 몸체를 그릴지(?frame=0이면 `false`). */
+  /** 키오스크 몸체를 그릴지(?frame=0이면 alse). */
   frame: boolean;
+  /** 체험 페이지처럼 다른 것과 함께 놓일 때: 인스펙터를 밖에서 열고 닫는다(주면 H 키도 이것을 부른다). */
+  inspectorOpen?: boolean;
+  onToggleInspector?: () => void;
+  /** 몸체 크기를 맞출 때 창에서 뺄 자리(옆의 폰 화면, 위의 안내). */
+  reserve?: { width: number; height: number };
+  /** 배지에 QR을 그릴지(체험 페이지는 폰이 같은 화면에 있어 그리지 않는다). 기본 	rue. */
+  badgeQr?: boolean;
 }
 
 export function App(props: AppProps) {
@@ -247,10 +261,14 @@ export function App(props: AppProps) {
     (listener) => engine.subscribe(listener),
     () => engine.snapshot(),
   );
-  const [inspector, setInspector] = useState(props.inspector);
+  const [inspectorState, setInspector] = useState(props.inspector);
+  const inspector = props.inspectorOpen ?? inspectorState;
+  const toggleInspector = useRef(() => {});
+  toggleInspector.current = props.onToggleInspector ?? (() => setInspector((open) => !open));
   const [receipt, setReceipt] = useState<{ orderNo: string; key: number } | null>(null);
   const [lastOrder, setLastOrder] = useState(() => store.lastOrder());
-  const scale = useFitScale(props.frame, inspector, store.orientation);
+  const reserve = props.reserve ?? NO_RESERVE;
+  const scale = useFitScale(props.frame, inspector, store.orientation, reserve);
 
   // H 키로 인스펙터를 열고 닫는다(글 입력 중에는 무시).
   useEffect(() => {
@@ -258,7 +276,7 @@ export function App(props: AppProps) {
       if (event.ctrlKey || event.metaKey || event.altKey || event.key.toLowerCase() !== 'h') return;
       const target = event.target as HTMLElement | null;
       if (target !== null && (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName))) return;
-      setInspector((open) => !open);
+      toggleInspector.current();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
@@ -344,7 +362,7 @@ export function App(props: AppProps) {
         ) : (
           <>
             <store.Vendor onOrderComplete={onVendorOrder} onCartChange={onCartChange} />
-            {view.screen === 'vendor' && <PhoneBadge engine={engine} phoneUrl={props.phoneUrl} kioskId={props.kioskId} />}
+            {view.screen === 'vendor' && <PhoneBadge engine={engine} phoneUrl={props.phoneUrl} kioskId={props.kioskId} showQr={props.badgeQr ?? true} />}
             {view.screen === 'pairing' && shell !== null && <div className="pairing-layer">{shell}</div>}
           </>
         )}

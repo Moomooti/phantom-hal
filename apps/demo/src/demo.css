@@ -1,0 +1,54 @@
+/* 체험 페이지: 위 막대(150px), 아래에 키오스크 | 폰. Demo.tsx의 HEADER_HEIGHT와 맞춘다. */
+body { background: #15171a; }
+.demo { min-height: 100vh; display: flex; flex-direction: column; color: #e9edf0; font-family: system-ui, "Malgun Gothic", sans-serif; }
+.demo-bar {
+  box-sizing: border-box;
+  height: 150px;
+  padding: 10px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  background: #0f1113;
+  border-bottom: 1px solid #2a2f35;
+  overflow: hidden;
+}
+.demo-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.demo-title { font-size: 18px; margin-right: 8px; color: #7fe3c9; }
+.demo-controls button, .demo-controls select {
+  font: inherit;
+  font-size: 14px;
+  min-height: 34px;
+  padding: 0 12px;
+  border-radius: 8px;
+  border: 1px solid #3a424a;
+  background: #1d2227;
+  color: #e9edf0;
+  cursor: pointer;
+}
+.demo-controls button[aria-pressed="true"] { border-color: #7fe3c9; color: #7fe3c9; }
+.demo-controls .demo-tap { background: #0b5f5a; border-color: #0b5f5a; color: #fff; font-weight: 700; }
+.demo-controls .demo-lang { margin-left: auto; }
+.demo-guide { margin: 0; padding-left: 0; list-style: none; font-size: 13px; line-height: 1.45; color: #c7d0d6; }
+
+.demo-main { flex: 1; display: flex; align-items: stretch; min-height: 0; }
+.demo-kiosk { flex: 1; min-width: 0; }
+.demo .kiosk-page { min-height: calc(100vh - 150px); }
+.demo .kiosk-page:has(.kiosk-body) { padding: 14px; }
+.demo-phone { flex: none; width: 440px; display: flex; align-items: center; justify-content: center; background: #1b1e22; }
+
+/* 폰: 둥근 몸체 안에 모바일 크기 화면. 화면 안의 position: fixed가 폰 안에 머물도록 transform으로 담는다. */
+.demo-phone-box { flex: none; border: 12px solid #050607; border-radius: 42px; box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6); overflow: hidden; box-sizing: content-box; }
+.demo-phone-screen { position: relative; overflow: hidden; transform-origin: 0 0; background: var(--bg, #fff); color: var(--ink, #111); }
+.demo-phone-viewport { position: absolute; inset: 0; overflow: auto; }
+.demo-phone-screen .ui-shell,
+.demo-phone-screen .ui-shell.is-covered,
+.demo-phone-screen .ui-shell .screen-pairing,
+.demo-phone-screen .phone-start { min-height: 100%; }
+.demo-phone-idle { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; padding: 24px; text-align: center; font-size: 18px; }
+
+/* 좁은 창(폰·태블릿으로 연 심사위원): 키오스크 아래에 폰 */
+@media (max-width: 900px) {
+  .demo-bar { height: auto; }
+  .demo-main { flex-direction: column; }
+  .demo-phone { width: auto; padding: 16px 0; }
+}

@@ -3,6 +3,13 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
+  "exports": {
+    "./engine": "./src/engine/engine.ts",
+    "./deps": "./src/engine/deps.ts",
+    "./stores": "./src/stores.ts",
+    "./app": "./src/ui/App.tsx",
+    "./kiosk.css": "./src/kiosk.css"
+  },
   "scripts": {
     "dev": "vite --host",
     "build": "vite build",

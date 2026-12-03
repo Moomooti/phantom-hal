@@ -37,7 +37,20 @@ function speechRecognition(): (new () => Recognition) | null {
   return w.SpeechRecognition ?? w.webkitSpeechRecognition ?? null;
 }
 
-export function App({ controller, kioskId, qrCode }: { controller: PhoneController; kioskId: string | null; qrCode?: string }) {
+/**
+ * `textOnly`: 음성 인식을 쓰지 않고 "말로 주문"을 늘 글 입력으로 받는다(체험 페이지). [설계서 보완]
+ */
+export function App({
+  controller,
+  kioskId,
+  qrCode,
+  textOnly = false,
+}: {
+  controller: PhoneController;
+  kioskId: string | null;
+  qrCode?: string;
+  textOnly?: boolean;
+}) {
   const view = useSyncExternalStore(
     (listener) => controller.subscribe(listener),
     () => controller.snapshot(),
@@ -79,7 +92,7 @@ export function App({ controller, kioskId, qrCode }: { controller: PhoneControll
   if (view.state === null || view.menu === null) return <main className="phone-start"><p aria-live="polite">…</p></main>;
 
   const listen = () => {
-    const Ctor = speechRecognition();
+    const Ctor = textOnly ? null : speechRecognition();
     if (Ctor === null) {
       setTyping(true);
       return;

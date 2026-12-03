@@ -16,6 +16,7 @@ phantom-hal/
 ├── apps/kiosk-runtime/      # 키오스크 화면 엔진 + 포트 호스트
 ├── apps/phone/              # 폰 앱 (모바일 웹) + AI 도우미
 ├── apps/relay/              # 중계 서버
+├── apps/demo/               # 체험 페이지 (키오스크 | 폰을 한 화면에, GitHub Pages)
 ├── kiosks/cafe/             # 데모용 가상 키오스크(원래 화면)와 가상 POS
 ├── kiosks/burger/           # 데모용 버거 키오스크의 원래 화면 (POS 흉내내기는 ports/burger, 자료는 vendors/burger, 영화관은 범위 축소)
 ├── vendors/                 # POS 자료 넣는 곳 (훅 트리거)
@@ -39,6 +40,7 @@ phantom-hal/
 | apps/phone | ui-shell, session-sync, assistant |
 | apps/relay | session-sync |
 | apps/kiosk-runtime | ui-shell, session-sync, ports (데모 POS는 kiosks/) |
+| apps/demo | kiosk-runtime, phone, relay(frames), assistant (체험 페이지. 앱을 가져다 한 페이지에 놓는 유일한 앱) |
 | packages/porter | protocol, pct |
 | packages/pct | protocol, ui-shell, session-sync |
 

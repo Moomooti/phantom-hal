@@ -4,7 +4,9 @@
   "private": true,
   "type": "module",
   "exports": {
+    "./app": "./src/ui/App.tsx",
     "./controller": "./src/controller.ts",
+    "./deps": "./src/deps.ts",
     "./wsLink": "./src/wsLink.ts",
     "./history": "./src/history.ts",
     "./rates": "./src/rates.json"
