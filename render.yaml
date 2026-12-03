@@ -1,0 +1,27 @@
+# Render Blueprint: 중계 서버(apps/relay)를 무료 웹 서비스로 띄운다.
+# Render 대시보드 → New → Blueprint → 이 저장소를 고르면 아래대로 만들어진다.
+# 무료 플랜은 15분 동안 요청이 없으면 잠들고, 다음 요청 때 깨어나는 데 1분쯤 걸린다.
+# 중계 서버는 아무것도 저장하지 않고, 로그에는 사건과 메시지 종류만 남긴다.
+services:
+  - type: web
+    name: phantom-hal-relay
+    runtime: node
+    plan: free
+    branch: main
+    # pnpm 버전은 package.json의 packageManager와 같다. 개발 의존성(tsx)도 깐다.
+    buildCommand: npx --yes pnpm@10.31.0 install --frozen-lockfile --prod=false --filter "@phantom-hal/relay..."
+    startCommand: cd apps/relay && ./node_modules/.bin/tsx src/main.ts
+    healthCheckPath: /health
+    buildFilter:
+      paths:
+        - apps/relay/**
+        - packages/protocol/**
+        - packages/session-sync/**
+        - pnpm-lock.yaml
+        - render.yaml
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      # 허용 Origin: 체험 페이지(GitHub Pages)와 로컬 개발만.
+      - key: ALLOWED_ORIGINS
+        value: https://moomooti.github.io,localhost

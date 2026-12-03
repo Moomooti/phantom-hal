@@ -1,14 +1,16 @@
+import { createServer } from 'node:http';
 import type { IncomingMessage } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { WebSocket, WebSocketServer } from 'ws';
 import type { ToKiosk } from './frames';
 import { MAX_FRAME_BYTES, parseKioskText, parsePhoneText } from './frames';
+import type { OriginCheck } from './origins';
 
 /**
  * 로그 한 줄. 메시지 내용(장바구니, 주문, 카드 정보)은 담지 않는다. 사건, 키오스크 id, 메시지 종류뿐이다.
  */
 export interface RelayLogEntry {
-  event: 'kioskOpen' | 'kioskClose' | 'kioskRejected' | 'phoneOpen' | 'phoneClose' | 'phoneRejected' | 'forward' | 'drop';
+  event: 'kioskOpen' | 'kioskClose' | 'kioskRejected' | 'phoneOpen' | 'phoneClose' | 'phoneRejected' | 'forward' | 'drop' | 'originRejected';
   kioskId: string;
   type?: string;
 }
@@ -17,6 +19,10 @@ export interface RelayOptions {
   port: number;
   host?: string;
   log?: (entry: RelayLogEntry) => void;
+  /** [설계서 보완] 허용 Origin 검사(`parseAllowedOrigins`). 없으면 모두 받는다(로컬 데모). 거부하면 403으로 닫는다. */
+  allowOrigin?: OriginCheck;
+  /** [설계서 보완] 연결 살피기 주기. 호스팅의 프록시가 조용한 연결을 끊지 않게 ping을 보내고, 답이 없는 연결은 닫는다. 기본 30초(임시). */
+  heartbeatMs?: number;
 }
 
 export interface Relay {
@@ -42,7 +48,40 @@ interface KioskRoom {
 export function createRelay(options: RelayOptions): Promise<Relay> {
   const log = options.log ?? (() => {});
   const rooms = new Map<string, KioskRoom>();
-  const server = new WebSocketServer({ port: options.port, host: options.host, maxPayload: MAX_FRAME_BYTES });
+  const http = createServer((request, response) => {
+    const path = new URL(request.url ?? '/', 'http://relay').pathname;
+    // [설계서 보완] 헬스체크(호스팅이 살아 있는지 보고, 잠든 무료 서버를 깨우는 데도 쓴다). 내용은 없다.
+    if (path === '/health' && (request.method === 'GET' || request.method === 'HEAD')) {
+      response.writeHead(200, { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' });
+      response.end(request.method === 'HEAD' ? undefined : 'ok');
+      return;
+    }
+    response.writeHead(404, { 'content-type': 'text/plain; charset=utf-8' });
+    response.end('not found');
+  });
+  const server = new WebSocketServer({ noServer: true, maxPayload: MAX_FRAME_BYTES });
+  http.on('upgrade', (request, socket, head) => {
+    if (options.allowOrigin !== undefined && !options.allowOrigin(request.headers.origin)) {
+      log({ event: 'originRejected', kioskId: '-' });
+      socket.write('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n');
+      socket.destroy();
+      return;
+    }
+    server.handleUpgrade(request, socket, head, (client) => server.emit('connection', client, request));
+  });
+  // 살피기: 지난 ping에 답(pong)이 없던 연결은 닫는다.
+  const alive = new WeakMap<WebSocket, boolean>();
+  const heartbeat = setInterval(() => {
+    for (const client of server.clients) {
+      if (alive.get(client) === false) {
+        client.terminate();
+        continue;
+      }
+      alive.set(client, false);
+      client.ping();
+    }
+  }, options.heartbeatMs ?? 30_000);
+  heartbeat.unref();
 
   const sendToKiosk = (room: KioskRoom, frame: ToKiosk): void => {
     if (room.socket.readyState === WebSocket.OPEN) room.socket.send(JSON.stringify(frame));
@@ -116,6 +155,8 @@ export function createRelay(options: RelayOptions): Promise<Relay> {
   }
 
   server.on('connection', (socket: WebSocket, request: IncomingMessage) => {
+    alive.set(socket, true);
+    socket.on('pong', () => alive.set(socket, true));
     const url = new URL(request.url ?? '/', 'http://relay');
     if (url.pathname === '/kiosk') {
       const id = url.searchParams.get('id');
@@ -131,15 +172,19 @@ export function createRelay(options: RelayOptions): Promise<Relay> {
   });
 
   return new Promise((resolve, reject) => {
-    server.once('error', reject);
-    server.once('listening', () => {
-      const address = server.address() as AddressInfo;
+    http.once('error', reject);
+    http.listen(options.port, options.host, () => {
+      const address = http.address() as AddressInfo;
       resolve({
         port: address.port,
         close: () =>
           new Promise<void>((done) => {
+            clearInterval(heartbeat);
             for (const client of server.clients) client.terminate();
-            server.close(() => done());
+            server.close(() => {
+              http.closeAllConnections();
+              http.close(() => done());
+            });
           }),
       });
     });
