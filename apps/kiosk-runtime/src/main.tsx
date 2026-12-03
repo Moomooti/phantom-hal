@@ -15,7 +15,9 @@ import { App } from './ui/App';
 const params = new URLSearchParams(location.search);
 const storeParam = (import.meta.env.VITE_STORE as string | undefined) ?? params.get('store') ?? 'cafe';
 const store: StoreName = (STORES as readonly string[]).includes(storeParam) ? (storeParam as StoreName) : 'cafe';
-const kioskId = (import.meta.env.VITE_KIOSK_ID as string | undefined) ?? params.get('id') ?? `${store}-1`;
+// [설계서 보완] 공개 relay(GitHub Pages 배포)에서는 여러 사람이 동시에 키오스크 페이지를 열므로 탭마다 다른 id를 쓴다(VITE_UNIQUE_KIOSK_ID=1).
+const uniqueId = import.meta.env.VITE_UNIQUE_KIOSK_ID === '1' ? `${store}-${cryptoRandom.qrCode().slice(0, 6)}` : `${store}-1`;
+const kioskId = (import.meta.env.VITE_KIOSK_ID as string | undefined) ?? params.get('id') ?? uniqueId;
 // 주소: 키오스크는 페이지를 연 호스트로 relay에 붙고, QR에는 폰이 닿는 주소(localhost로 열었으면 LAN IP)를 넣는다.
 const { kioskRelayUrl: relayUrl, phoneUrl } = resolveHosts({
   hostname: location.hostname,

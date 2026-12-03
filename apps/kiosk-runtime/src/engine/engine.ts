@@ -100,6 +100,8 @@ export interface EngineView {
   paymentResult: PaymentResultMessage | null;
   screen: EngineScreen;
   log: readonly EngineLogEntry[];
+  /** [설계서 보완] relay와 붙어 있는지. 붙기 전(잠든 무료 서버를 깨우는 중)에는 `connecting`이다. */
+  relay: 'connected' | 'connecting';
 }
 
 /**
@@ -135,6 +137,13 @@ export class KioskEngine {
     this.screen = createClient({ menu: this.menu });
     this.unsubscribeMenu = this.deps.port.onMenuChange((changes) => this.onMenuChange(changes));
     this.deps.link.onFrame((frame) => this.onFrame(frame));
+    if (this.deps.link.onStatus !== undefined) {
+      this.relayConnected = false;
+      this.deps.link.onStatus((connected) => {
+        this.relayConnected = connected;
+        this.emit();
+      });
+    }
     this.tickHandle = this.deps.clock.setInterval(() => this.apply(tick(this.owner, this.deps.clock.now())), this.config.tickMs);
     this.qrHandle = this.deps.clock.setInterval(() => {
       if (this.owner === null) this.rotateQr();
@@ -163,10 +172,12 @@ export class KioskEngine {
       paymentResult: this.paymentResult,
       screen: owner === null ? 'vendor' : owner.state.pairing.status === 'pending' ? 'pairing' : 'hal',
       log: [...this.entries],
+      relay: this.relayConnected ? 'connected' : 'connecting',
     };
     return this.cached;
   }
 
+  private relayConnected = true;
   private entries: EngineLogEntry[] = [];
   private seq = 0;
   private lastLoggedVersion = -1;

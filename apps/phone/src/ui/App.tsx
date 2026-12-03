@@ -29,7 +29,17 @@ const MODES: { mode: ConnectParams['mode']; ko: string; en: string }[] = [
   { mode: 'traveler', ko: '여행자', en: 'Traveler' },
 ];
 
-type Recognition = { lang: string; onresult: ((event: { results: { 0: { 0: { transcript: string } } } }) => void) | null; start(): void };
+type Recognition = {
+  lang: string;
+  onresult: ((event: { results: { 0: { 0: { transcript: string } } } }) => void) | null;
+  onerror: ((event: unknown) => void) | null;
+  start(): void;
+};
+
+/** https 또는 localhost. 브라우저는 그 밖에서 마이크를 주지 않는다. */
+function secureContext(): boolean {
+  return typeof window !== 'undefined' && window.isSecureContext === true;
+}
 
 /** 브라우저 음성 인식. 없으면 `null`(글 입력으로 대신한다). */
 function speechRecognition(): (new () => Recognition) | null {
@@ -92,15 +102,21 @@ export function App({
   if (view.state === null || view.menu === null) return <main className="phone-start"><p aria-live="polite">…</p></main>;
 
   const listen = () => {
-    const Ctor = textOnly ? null : speechRecognition();
+    // [설계서 보완] 음성 인식은 https(보안 컨텍스트)에서만 켠다. 없거나, 권한이 없거나, 실패하면 글 입력으로 받는다.
+    const Ctor = textOnly || !secureContext() ? null : speechRecognition();
     if (Ctor === null) {
       setTyping(true);
       return;
     }
-    const recognition = new Ctor();
-    recognition.lang = noticeLang === 'ko' ? 'ko-KR' : 'en-US';
-    recognition.onresult = (event) => void controller.voice(event.results[0][0].transcript);
-    recognition.start();
+    try {
+      const recognition = new Ctor();
+      recognition.lang = noticeLang === 'ko' ? 'ko-KR' : 'en-US';
+      recognition.onresult = (event) => void controller.voice(event.results[0][0].transcript);
+      recognition.onerror = () => setTyping(true);
+      recognition.start();
+    } catch {
+      setTyping(true);
+    }
   };
 
   const nameOf = (itemId: string) => view.menu?.items.find((item) => item.id === itemId)?.name ?? itemId;

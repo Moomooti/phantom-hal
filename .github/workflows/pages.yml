@@ -1,4 +1,4 @@
-# 체험 페이지(apps/demo)를 GitHub Pages에 올린다. main에 푸시하면 돈다.
+# 체험(apps/demo), 키오스크(apps/kiosk-runtime), 폰(apps/phone) 페이지를 GitHub Pages에 올린다. main에 푸시하면 돈다.
 # 저장소 Settings → Pages → Source가 "GitHub Actions"여야 한다.
 name: Deploy demo to GitHub Pages
 
@@ -27,16 +27,32 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - name: Test the demo page
-        run: pnpm --filter @phantom-hal/demo test
-      - name: Build the demo page
-        run: pnpm --filter @phantom-hal/demo build
+      - name: Test the pages and the relay
+        run: pnpm --filter @phantom-hal/demo --filter @phantom-hal/kiosk-runtime --filter @phantom-hal/phone --filter @phantom-hal/relay test
+      # 세 페이지: 체험(/), 키오스크(/kiosk/), 폰(/phone/). 키오스크와 폰은 Render의 relay에 붙는다.
+      - name: Build demo, kiosk and phone pages
         env:
-          DEMO_BASE: /${{ github.event.repository.name }}/
+          BASE: /${{ github.event.repository.name }}/
+          OWNER: ${{ github.repository_owner }}
+          # Render에 올린 중계 서버(render.yaml). 키오스크·폰 페이지가 여기에 붙는다.
+          VITE_RELAY_URL: wss://phantom-hal-relay.onrender.com
+        run: |
+          PAGES="https://${OWNER,,}.github.io${BASE}"
+          DEMO_BASE="$BASE" pnpm --filter @phantom-hal/demo build
+          VITE_PHONE_URL="${PAGES}phone" VITE_UNIQUE_KIOSK_ID=1 \
+            pnpm --filter @phantom-hal/kiosk-runtime exec vite build --base "${BASE}kiosk/"
+          VITE_NO_LLM_SERVER=1 \
+            pnpm --filter @phantom-hal/phone exec vite build --configLoader runner --base "${BASE}phone/"
+          mkdir -p site
+          cp -r apps/demo/dist/. site/
+          cp -r apps/kiosk-runtime/dist site/kiosk
+          cp -r apps/phone/dist site/phone
+          # 폰 묶음에 LLM 키 이름이나 서버 주소가 없어야 한다.
+          ! grep -rq "LLM_API_KEY" site/phone
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: apps/demo/dist
+          path: site
 
   deploy:
     needs: build

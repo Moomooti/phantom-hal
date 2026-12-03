@@ -1,9 +1,9 @@
-/* 체험 페이지: 위 막대(150px), 아래에 키오스크 | 폰. Demo.tsx의 HEADER_HEIGHT와 맞춘다. */
+/* 체험 페이지: 위 막대(170px), 아래에 키오스크 | 폰. Demo.tsx의 HEADER_HEIGHT와 맞춘다. */
 body { background: #15171a; }
 .demo { min-height: 100vh; display: flex; flex-direction: column; color: #e9edf0; font-family: system-ui, "Malgun Gothic", sans-serif; }
 .demo-bar {
   box-sizing: border-box;
-  height: 150px;
+  height: 170px;
   padding: 10px 18px;
   display: flex;
   flex-direction: column;
@@ -27,12 +27,13 @@ body { background: #15171a; }
 }
 .demo-controls button[aria-pressed="true"] { border-color: #7fe3c9; color: #7fe3c9; }
 .demo-controls .demo-tap { background: #0b5f5a; border-color: #0b5f5a; color: #fff; font-weight: 700; }
-.demo-controls .demo-lang { margin-left: auto; }
+.demo-controls .demo-real { margin-left: auto; color: #ffd166; font-weight: 700; font-size: 14px; text-decoration: underline; }
+.demo-controls .demo-lang { margin-left: 4px; }
 .demo-guide { margin: 0; padding-left: 0; list-style: none; font-size: 13px; line-height: 1.45; color: #c7d0d6; }
 
 .demo-main { flex: 1; display: flex; align-items: stretch; min-height: 0; }
 .demo-kiosk { flex: 1; min-width: 0; }
-.demo .kiosk-page { min-height: calc(100vh - 150px); }
+.demo .kiosk-page { min-height: calc(100vh - 170px); }
 .demo .kiosk-page:has(.kiosk-body) { padding: 14px; }
 .demo-phone { flex: none; width: 440px; display: flex; align-items: center; justify-content: center; background: #1b1e22; }
 

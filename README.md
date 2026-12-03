@@ -1,7 +1,16 @@
 # 키오스크 HAL (가칭 유령 HAL, Phantom HAL)
 
 > **바로 체험하기 (폰 없이, 설치 없이): https://moomooti.github.io/phantom-hal/**
-> 한 화면 왼쪽에 키오스크, 오른쪽에 폰이 뜬다. 「📱 폰 대기」를 누르고 시작하면 된다. 실제 폰으로 연결하는 버전은 [실제 폰 연결 버전 실행법](#실행)을 본다.
+> 한 화면 왼쪽에 키오스크, 오른쪽에 폰이 뜬다. 「📱 폰 대기」를 누르고 시작하면 된다.
+> **진짜 폰으로:** PC에서 [키오스크 페이지](https://moomooti.github.io/phantom-hal/kiosk/)를 열고 배지의 QR을 폰 카메라로 찍는다. 직접 띄우는 방법은 [실제 폰 연결 버전 실행법](#실행)을 본다.
+
+| 주소 | 무엇 |
+|---|---|
+| https://moomooti.github.io/phantom-hal/ | 체험: 키오스크와 폰을 한 페이지에(중계 서버 없이 브라우저 안 연결) |
+| https://moomooti.github.io/phantom-hal/kiosk/ | 키오스크 페이지(PC나 태블릿). `?store=burger`, `?inspector=1`도 된다 |
+| https://moomooti.github.io/phantom-hal/phone/ | 폰 페이지. 키오스크 QR이 이 주소(`?k=…&q=…`)를 담는다. https라 음성 인식이 된다 |
+
+키오스크·폰 페이지는 Render 무료 웹 서비스의 중계 서버(`wss://phantom-hal-relay.onrender.com`)에 붙는다. 무료 서버는 15분 동안 쓰지 않으면 잠들어, 처음 열 때 배지에 "중계 서버를 깨우는 중… (최대 1분)"이 뜨고 깨어나면 저절로 붙는다.
 
 폰을 키오스크에 대면 키오스크 화면이 내 화면으로 바뀌고, 폰에도 같은 화면이 떠서 둘이 함께 움직인다. 키오스크를 누르거나, 폰을 누르거나, 폰에 말해도 된다. 어르신, 저시력·시각장애인, 외국인 여행자를 위한 키오스크 연동 접근성 소프트웨어다. 폰이 없으면 키오스크의 "쉬운 화면" 버튼으로 같은 화면을 쓴다.
 
@@ -37,6 +46,19 @@ pnpm phone   # 폰 앱      http://<PC>:5174
 - 키오스크 몸체: 카드로 결제하면 아래 카드 리더기가 깜박인다. 누르면 승인되고(60초가 지나면 시간 초과), 영수증 출력구에서 주문번호가 찍혀 나온다.
 - HAL 인스펙터는 가게 원래 화면, Phantom HAL 엔진, 포트, 가상 POS 네 층과 메시지 기록(join, intent, state 버전, priceCart, paymentResult)을 보인다. 모드 이름과 개인정보는 쓰지 않는다.
 
+### 중계 서버를 Render에 올리기
+저장소 루트의 [`render.yaml`](render.yaml)(Blueprint, 무료 플랜)이 `apps/relay`를 웹 서비스로 띄운다.
+1. https://dashboard.render.com 에 GitHub 계정으로 들어간다.
+2. **New → Blueprint**를 누르고 이 저장소를 고른다. 브랜치는 `main`, Blueprint 파일은 `render.yaml`.
+3. 서비스 `phantom-hal-relay`(plan: free)가 보이면 **Deploy Blueprint**(또는 Apply)를 누른다.
+4. 빌드가 끝나면 서비스 주소의 `/health`(https://phantom-hal-relay.onrender.com/health)를 열어 `ok`가 나오는지 본다.
+5. 서비스 주소가 다르면 `.github/workflows/pages.yml`의 `VITE_RELAY_URL`을 `wss://<서비스 주소>`로 바꿔 푸시한다.
+
+- 중계 서버 설정: `PORT`(Render가 줌), `ALLOWED_ORIGINS`(쉼표 목록. `render.yaml`은 `https://moomooti.github.io,localhost`). 목록에 없는 사이트의 페이지는 WebSocket이 403으로 거부된다. 목록이 비어 있으면(로컬 `pnpm relay`) 모두 받는다.
+- 헬스체크 `/health`는 `ok`만 답한다. 중계 서버는 아무것도 저장하지 않고, 로그에는 사건과 메시지 종류만 남긴다(내용, Origin, 주문, 카드 정보 없음).
+- 30초마다 ping을 보내 답이 없는 연결을 닫는다. 키오스크는 끊기면 1초마다 다시 붙고, 그동안 15초에 한 번 `/health`를 불러 잠든 서버를 깨운다.
+- Pages 빌드(`.github/workflows/pages.yml`)는 키오스크에 `VITE_RELAY_URL`, `VITE_PHONE_URL`(Pages의 폰 주소), `VITE_UNIQUE_KIOSK_ID=1`(탭마다 다른 키오스크 id)을, 폰에 `VITE_RELAY_URL`, `VITE_NO_LLM_SERVER=1`(대체 LLM)을 넣는다.
+
 ### 같은 와이파이에서 폰으로 접속하기
 1. PC와 폰을 같은 와이파이에 붙인다.
 2. PC의 주소를 찾는다. Windows는 `ipconfig`의 "IPv4 주소", macOS는 `ipconfig getifaddr en0`(예: `192.168.0.12`).
@@ -46,7 +68,7 @@ pnpm phone   # 폰 앱      http://<PC>:5174
 6. 연결이 안 되면 PC 방화벽에서 5173, 5174, 8787 포트(Node.js)를 개인 네트워크에 허용한다.
 
 - 주소를 따로 정하려면 환경 변수: 키오스크 `VITE_RELAY_URL`, `VITE_PHONE_URL`, `VITE_KIOSK_ID`, `VITE_STORE`, 폰 `VITE_RELAY_URL`.
-- 폰 브라우저의 음성 인식은 보안 연결(https)이 필요해, 와이파이의 `http://` 주소에서는 "말로 주문"이 글 입력으로 바뀐다.
+- 폰 브라우저의 음성 인식은 보안 연결(https)이 필요해, 와이파이의 `http://` 주소에서는 "말로 주문"이 글 입력으로 바뀐다. Pages의 폰 페이지(https)에서는 음성 인식을 쓰고, 권한이 없거나 실패하면 글 입력으로 바뀐다.
 - 실제 LLM: `apps/phone/.env.example`을 `apps/phone/.env`로 복사해 `LLM_API_KEY`, `LLM_MODEL`을 넣는다. 키는 폰 앱 서버에만 있고 브라우저로 가지 않는다. 키가 없으면 메뉴 이름을 맞추는 대체 LLM으로 돈다(예: "따뜻한 아메리카노 큰 거 하나").
 
 ### 새 POS 붙이기

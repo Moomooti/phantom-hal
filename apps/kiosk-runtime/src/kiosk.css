@@ -98,6 +98,8 @@
 .hal-badge-title { background: transparent; color: #fff; border: 0; font-weight: 800; text-align: left; padding: 2px; }
 .hal-badge-qr { width: 100%; height: auto; background: #fff; border-radius: 8px; image-rendering: pixelated; }
 .hal-badge.is-open { width: 320px; }
+.hal-badge-waking { margin: 0; padding: 6px 8px; background: #ffd166; color: #222; border-radius: 8px; font-size: 12px; font-weight: 700; }
+.hal-badge-qr.is-waiting { opacity: 0.35; }
 .hal-badge-easy { background: #fff; color: #0b5f5a; border: 0; padding: 8px; font-weight: 700; }
 
 /* ── HAL 인스펙터 ── */

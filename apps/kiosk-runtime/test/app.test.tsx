@@ -6,7 +6,7 @@ import type { JoinMessage } from '@phantom-hal/protocol';
 import { KioskEngine } from '../src/engine/engine';
 import { createStore } from '../src/stores';
 import type { StoreName } from '../src/stores';
-import { App } from '../src/ui/App';
+import { App, WAKING_DELAY_MS, WAKING_TEXT } from '../src/ui/App';
 import { FakeClock, FakeLink, flush, sequenceRandom } from './harness';
 
 /**
@@ -184,6 +184,47 @@ describe('[설계서 보완] 원래 화면에서 담던 주문은 버리고 한 
     await run(() => link.fromPhone('p1', join({ qrCode: engine.snapshot().qrCode })));
     expect(engine.snapshot().state?.cover).toBe(true);
     expect($('.hal-notice')).toBeNull();
+  });
+});
+
+describe('[설계서 보완] relay에 못 붙는 동안 배지가 알린다', () => {
+  it('붙기 전 1.5초가 지나면 "중계 서버를 깨우는 중… (최대 1분)", 붙으면 사라진다', async () => {
+    (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+    let report: (connected: boolean) => void = () => {};
+    const store = createStore('cafe');
+    const engine = new KioskEngine({
+      kioskId: 'k1',
+      port: store.port,
+      link: { send: () => {}, onFrame: () => {}, onStatus: (listener) => (report = listener) },
+      clock: new FakeClock(),
+      random: sequenceRandom(),
+    });
+    await engine.start();
+    const container = document.createElement('div');
+    document.body.appendChild(container);
+    const root = createRoot(container);
+    act(() =>
+      root.render(
+        <App engine={engine} store={store} phoneUrl="https://pages.test/phone/" kioskId="k1" demo={false} inspector={false} frame={false} />,
+      ),
+    );
+    cleanups.push(() => {
+      act(() => root.unmount());
+      container.remove();
+      engine.stop();
+    });
+    await settle();
+    expect(container.querySelector('.hal-badge-waking')).toBeNull();
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, WAKING_DELAY_MS + 100));
+    });
+    expect(container.querySelector('.hal-badge-waking')?.textContent).toBe(WAKING_TEXT);
+    expect(WAKING_TEXT).toBe('중계 서버를 깨우는 중… (최대 1분)');
+    await act(async () => {
+      report(true);
+      await flush();
+    });
+    expect(container.querySelector('.hal-badge-waking')).toBeNull();
   });
 });
 

@@ -1,5 +1,6 @@
 import { createRoot } from 'react-dom/client';
 import '@phantom-hal/ui-shell/styles.css';
+import { createKeywordLlm } from '@phantom-hal/assistant';
 import { PhoneController } from './controller';
 import { systemClock } from './deps';
 import { localHistoryStore, memoryStorage } from './history';
@@ -24,7 +25,9 @@ function storage() {
   }
 }
 
-const { llm } = await chooseLlm((url, init) => fetch(url, init));
+// 정적 호스팅(GitHub Pages)에는 LLM 서버가 없으므로 묻지 않고 대체 LLM을 쓴다(VITE_NO_LLM_SERVER=1).
+const { llm } =
+  import.meta.env.VITE_NO_LLM_SERVER === '1' ? { llm: createKeywordLlm() } : await chooseLlm((url, init) => fetch(url, init));
 const controller = new PhoneController({
   link: webSocketLink(relayUrl),
   llm,

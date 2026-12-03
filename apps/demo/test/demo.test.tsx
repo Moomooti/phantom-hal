@@ -73,6 +73,10 @@ describe('체험 페이지', () => {
     expect($('.demo-phone .demo-phone-idle')).not.toBeNull();
     // 폰이 같은 화면에 있으므로 배지에 QR은 없다.
     expect($('.hal-badge-qr')).toBeNull();
+    // [설계서 보완] 진짜 폰으로 해 보는 키오스크 페이지(같은 Pages의 kiosk/)로 가는 링크. 지금 가게를 넘긴다.
+    const link = $('.demo-real') as HTMLAnchorElement | null;
+    expect(link?.textContent).toContain('진짜 폰으로 해 보기 → 키오스크 페이지');
+    expect(link?.getAttribute('href')).toBe('./kiosk/?store=cafe');
   });
 
   it('폰 대기 → 모드·언어 고르고 시작 → 두 화면이 HAL 화면, 폰을 누르면 키오스크도 같이 바뀐다', async () => {

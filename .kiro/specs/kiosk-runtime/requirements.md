@@ -163,3 +163,12 @@
 5. 배지의 QR은 그리지 않는다(`badgeQr={false}`). 체험 중 QR은 30분마다 바뀐다. **[안]** **[임시]**
 6. GitHub Actions(`.github/workflows/pages.yml`): main 푸시마다 체험 페이지 테스트 → 빌드(base `/<저장소 이름>/`) → GitHub Pages.
 7. 검증: 브라우저 안 relay 규칙 3개, 엔진 + 폰 컨트롤러 + 브라우저 안 relay 3개(카페·버거, 한국어·영어 예문), 페이지(jsdom) 5개.
+### 13. 진짜 폰 체험 (Render relay + Pages의 키오스크·폰 페이지) **[설계서 보완]**
+1. `render.yaml`(Blueprint, `plan: free`): `apps/relay`를 Node 웹 서비스로. 빌드 `npx pnpm@10.31.0 install --filter "@phantom-hal/relay..."`, 시작 `tsx src/main.ts`, `healthCheckPath: /health`, `ALLOWED_ORIGINS=https://moomooti.github.io,localhost`.
+2. relay: HTTP 서버 위에 WebSocket. `PORT`(없으면 8787), `HOST`(없으면 0.0.0.0). `GET|HEAD /health` → 200 `ok`(`cache-control: no-store`), 그 밖 404. `ALLOWED_ORIGINS`(쉼표 목록, `localhost`는 http·https의 localhost·127.0.0.1·[::1]의 모든 포트)가 있으면 목록 밖 Origin과 Origin 없는 업그레이드를 403으로 거부하고 `originRejected`만 남긴다. 없으면 모두 받는다. 30초(임시)마다 ping, 답이 없으면 닫는다. 종료 신호에 연결을 닫고 나간다.
+3. Pages 빌드(`.github/workflows/pages.yml`): 체험 `/`, 키오스크 `/kiosk/`(`VITE_RELAY_URL`, `VITE_PHONE_URL=https://<소유자>.github.io/<저장소>/phone`, `VITE_UNIQUE_KIOSK_ID=1`), 폰 `/phone/`(`VITE_RELAY_URL`, `VITE_NO_LLM_SERVER=1`). relay 주소는 `wss://phantom-hal-relay.onrender.com`(Render, `/health` 확인됨). 폰 묶음에 `LLM_API_KEY`가 없음을 빌드에서 확인한다.
+4. 키오스크 링크(`webSocketRelayLink`): `onStatus`로 붙었는지 알리고, 끊기면 1초 뒤 다시 붙으며 그동안 15초에 한 번 `/health`(no-cors)를 불러 깨운다. 엔진 `EngineView.relay`(`connected`/`connecting`). 배지는 1.5초 넘게 못 붙으면 "중계 서버를 깨우는 중… (최대 1분)"을 보이고 QR을 흐리게 한다. **[임시]**
+5. 공개 relay에서 여러 사람이 동시에 열어도 부딪히지 않게 키오스크 페이지는 탭마다 `<가게>-<6자리>` id를 쓴다. **[안]**
+6. 폰: 보안 컨텍스트(https, localhost)에서만 음성 인식. 없거나 `onerror`·예외면 글 입력. 정적 호스팅은 LLM 서버를 묻지 않고 대체 LLM.
+7. 체험 페이지 위에 "진짜 폰으로 해 보기 → 키오스크 페이지" 링크(`./kiosk/?store=<가게>`).
+8. 검증: relay 6개(Origin 목록, /health, 허용·거부, 목록 없음, 살피기), 링크·엔진·QR 주소 4개, 배지 1개, 폰 음성 3개, 체험 페이지 링크 1개.

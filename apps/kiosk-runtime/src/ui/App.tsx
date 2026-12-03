@@ -6,15 +6,39 @@ import type { SessionState } from '@phantom-hal/protocol';
 import type { EngineLogEntry, EngineView, KioskEngine } from '../engine/engine';
 import type { CardReaderHandle, DemoControls, StoreSetup, VendorOrderInfo } from '../stores';
 
+/** [설계서 보완] relay에 못 붙는 동안(잠든 무료 서버를 깨우는 중) 배지에 보이는 글. */
+export const WAKING_TEXT = '중계 서버를 깨우는 중… (최대 1분)';
+/** relay에 못 붙은 채 이만큼 지나면 알린다. 바로 붙으면 깜박이지 않게 기다린다. */
+export const WAKING_DELAY_MS = 1_500;
+
+function useWaking(connecting: boolean): boolean {
+  const [waking, setWaking] = useState(false);
+  useEffect(() => {
+    if (!connecting) {
+      setWaking(false);
+      return;
+    }
+    const timer = setTimeout(() => setWaking(true), WAKING_DELAY_MS);
+    return () => clearTimeout(timer);
+  }, [connecting]);
+  return waking;
+}
+
+/** QR에 넣는 폰 앱 주소. 폰 주소 끝의 `/`는 하나로 맞춘다. */
+export function phoneJoinUrl(phoneUrl: string, kioskId: string, qrCode: string): string {
+  return `${phoneUrl.replace(/\/+$/, '')}/?k=${encodeURIComponent(kioskId)}&q=${encodeURIComponent(qrCode)}`;
+}
+
 /**
  * [설계서 보완] 원래 화면 위의 작은 배지: "📱 폰을 대면 내 화면으로", QR(폰 주소와 한 번 쓰는 코드), 폰이 없을 때의 버튼.
  * 이전 손님의 정보나 모드 이름은 없다.
  */
 function PhoneBadge({ engine, phoneUrl, kioskId, showQr }: { engine: KioskEngine; phoneUrl: string; kioskId: string; showQr: boolean }) {
   const view = engine.snapshot();
-  const url = `${phoneUrl}/?k=${encodeURIComponent(kioskId)}&q=${encodeURIComponent(view.qrCode)}`;
+  const url = phoneJoinUrl(phoneUrl, kioskId, view.qrCode);
   const [image, setImage] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
+  const waking = useWaking(view.relay === 'connecting');
   useEffect(() => {
     if (!showQr) return;
     let live = true;
@@ -28,7 +52,14 @@ function PhoneBadge({ engine, phoneUrl, kioskId, showQr }: { engine: KioskEngine
       <button type="button" className="hal-badge-title" aria-expanded={open} onClick={() => setOpen(!open)}>
         📱 폰을 대면 내 화면으로
       </button>
-      {showQr && image !== null && <img src={image} alt="폰으로 찍는 QR 코드" className="hal-badge-qr" />}
+      {waking && (
+        <p className="hal-badge-waking" role="status">
+          {WAKING_TEXT}
+        </p>
+      )}
+      {showQr && image !== null && (
+        <img src={image} alt="폰으로 찍는 QR 코드" className={waking ? 'hal-badge-qr is-waiting' : 'hal-badge-qr'} data-url={url} />
+      )}
       <button type="button" className="hal-badge-easy" onClick={() => engine.startEasy()}>
         폰이 없으면 쉬운 화면
       </button>

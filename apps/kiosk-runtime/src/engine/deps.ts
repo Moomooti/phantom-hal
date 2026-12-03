@@ -49,4 +49,6 @@ export const cryptoRandom: RandomSource = {
 export interface RelayLink {
   send(frame: FromKiosk): void;
   onFrame(handler: (frame: ToKiosk) => void): void;
+  /** [설계서 보완] relay와 붙었는지 알린다(붙으면 `true`). 없으면 늘 붙어 있는 것으로 본다(테스트, 체험 페이지의 브라우저 안 relay). */
+  onStatus?(listener: (connected: boolean) => void): void;
 }

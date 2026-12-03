@@ -48,7 +48,7 @@
 - intent 동작 10가지: `navigate`(화면 이동), `addItem`(항목 담기), `changeOption`(옵션 바꾸기), `setQuantity`(수량 바꾸기, 0이면 줄을 뺌, 줄당 20까지), `setOrderType`(주문 방식 바꾸기), `confirm`(`stage`: `cart`, 또는 `amount`와 결제 수단 `method`: `phone`/`terminal`), `checkout`(결제 시작), `setCover`(키오스크 화면 가리기, 폰에서 온 것만 받음), `setAssistantPrompt`(도우미의 되물음·후보를 두 화면에 보이기, 폰에서 온 것만 받음), `retryPricing`(금액 계산 다시 시도).
 - 세션 상태에는 금액 계산 실패(`pricingError`), 도우미 물음(`assistantPrompt`), 메뉴 버전(`menuVersion`)도 있다. `menuChanged`도 메뉴 버전을 담고, 받은 쪽은 높은 버전만 반영한다.
 - 키오스크 앱(`apps/kiosk-runtime`): 엔진(`KioskEngine`)이 포트 `getMenu`를 직접 부르고 session-sync 주인을 든다. 금액 계산은 5초(임시)를 넘으면 실패로 알린다. QR 주소에는 한 번 쓰는 코드(`join.qrCode`)가 있고 맞으면 연결 확인을 건너뛴다. 해커톤 범위의 포트는 가상 결제 포트다.
-- 중계 서버(`apps/relay`): Node + ws. `/kiosk?id=`, `/phone?kiosk=`. 키오스크와는 연결 번호를 붙인 틀로 주고받는다. 키오스크가 `welcome`을 보낸 폰 하나만 intent를 보낼 수 있다.
+- 중계 서버(`apps/relay`): Node + ws. `/kiosk?id=`, `/phone?kiosk=`. 공개 배포는 Render 무료 웹 서비스(`render.yaml`, `PORT`, `/health`, `ALLOWED_ORIGINS`). GitHub Pages에 체험·키오스크(`/kiosk/`)·폰(`/phone/`) 페이지. 키오스크와는 연결 번호를 붙인 틀로 주고받는다. 키오스크가 `welcome`을 보낸 폰 하나만 intent를 보낼 수 있다.
 - 폰 앱(`apps/phone`): 실제 LLM은 폰 앱 서버(Vite 미들웨어 `/api/llm`)가 `.env`의 `LLM_API_KEY`, `LLM_MODEL`로 부른다. 키는 브라우저로 가지 않는다. 키가 없으면 대체 LLM(메뉴 이름 맞추기). 환율은 `rates.json`의 고정 표, 언어는 ko·en, 이력은 localStorage에 가게별 10개.
 - 검사와 포트 생성: `pnpm pct <포트 폴더>`(예: `pnpm pct ports/cafe` → "HAL Ready: 9/9"), `pnpm porter <자료 폴더>`(매핑 초안, POS 흉내내기, 어댑터 뼈대를 `ports/<이름>/`에 만들고 PCT를 돌림. 어댑터를 채우는 AI는 Kiro 훅). 포트 폴더에는 어댑터 `src/index.ts`와 검사 대상 `pct.ts`(`pctTarget`: 어댑터 + POS 흉내내기)가 있다.
 - 표준 메뉴 항목은 선택 필드 `i18n: { [lang]: { name?, description? } }`를 가질 수 있다. 화면과 도우미는 세션 언어의 값을 쓰고 없으면 가게 언어(`itemName`, `itemDescription`).

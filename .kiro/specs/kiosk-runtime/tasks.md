@@ -52,6 +52,11 @@
   - [x] 11.1 `apps/demo`: 브라우저 안 relay, 키오스크 | 폰 배치, 위 막대와 안내 3줄.
   - [x] 11.2 키오스크 `App`의 끼워 넣기 속성(`inspectorOpen`, `onToggleInspector`, `reserve`, `badgeQr`), 폰 `App`의 `textOnly`, 두 앱 패키지의 `exports`.
   - [x] 11.3 테스트 11개, GitHub Actions Pages 배포.
+- [x] 12. 진짜 폰 체험 (요구사항 13)
+  - [x] 12.1 relay: HTTP 서버, `/health`, 허용 Origin, 살피기, `render.yaml`.
+  - [x] 12.2 키오스크 링크 상태·깨우기, 엔진 `relay`, 배지 안내, 탭마다 다른 키오스크 id.
+  - [x] 12.3 폰 음성 인식(보안 컨텍스트, 실패 시 글 입력), 정적 호스팅의 대체 LLM.
+  - [x] 12.4 Pages에 키오스크·폰 페이지, 체험 페이지의 링크, README의 세 주소와 Render 방법.
 ## 하지 않은 것
 - Playwright 두 화면 테스트(열린 질문 3). Node 끝에서 끝 테스트로 대신했다.
 - 실제 결제 연동, 실제 POS 포트(해커톤 범위 밖).

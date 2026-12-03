@@ -35,7 +35,7 @@ export function guideLines(lang: GuideLang, store: StoreName): [string, string, 
 /** 폰 화면 설계 크기(모바일). 창 높이에 맞춰 줄인다. */
 export const PHONE_SIZE = { width: 390, height: 780 };
 /** 위 막대(가게 선택·버튼·안내)의 높이. demo.css와 맞춘다. */
-export const HEADER_HEIGHT = 150;
+export const HEADER_HEIGHT = 170;
 const PHONE_PANEL_WIDTH = 440;
 
 function storage(): KeyValueStorage {
@@ -66,13 +66,15 @@ export interface DemoProps {
   initialLang: GuideLang;
   /** 가게를 바꾼다(주소의 `?store=`를 바꿔 다시 연다). */
   onStoreChange: (store: StoreName) => void;
+  /** [설계서 보완] 진짜 폰으로 해 보는 키오스크 페이지(같은 Pages의 `kiosk/`). */
+  kioskPageUrl?: string;
 }
 
 /**
  * [설계서 보완] 체험 페이지: 한 화면 왼쪽에 키오스크(몸체 포함), 오른쪽에 폰. relay 대신 브라우저 안 연결로 같은 protocol 메시지를 주고받는다.
  * "폰 대기"는 키오스크 화면 QR을 찍는 것과 같다(지금 QR의 한 번 쓰는 코드로 폰 앱을 연다). LLM 키 없이 대체 LLM으로 돈다.
  */
-export function Demo({ engine, store, relay, kioskId, initialInspector, initialLang, onStoreChange }: DemoProps) {
+export function Demo({ engine, store, relay, kioskId, initialInspector, initialLang, onStoreChange, kioskPageUrl = './kiosk/' }: DemoProps) {
   const [inspector, setInspector] = useState(initialInspector);
   const [lang, setLang] = useState<GuideLang>(initialLang);
   const [phone, setPhone] = useState<{ key: number; controller: PhoneController; qrCode: string } | null>(null);
@@ -109,6 +111,9 @@ export function Demo({ engine, store, relay, kioskId, initialInspector, initialL
           <button type="button" aria-pressed={inspector} onClick={() => setInspector((open) => !open)}>
             {t ? '인스펙터' : 'Inspector'} {inspector ? 'ON' : 'OFF'}
           </button>
+          <a className="demo-real" href={`${kioskPageUrl}?store=${store.name}`}>
+            {t ? '진짜 폰으로 해 보기 → 키오스크 페이지' : 'Try with a real phone → kiosk page'}
+          </a>
           <button type="button" className="demo-lang" onClick={() => setLang(t ? 'en' : 'ko')}>
             {t ? 'English' : '한국어'}
           </button>
