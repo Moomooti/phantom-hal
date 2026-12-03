@@ -41,22 +41,33 @@ Spec을 고칠 때마다 steering과 맞는지 함께 맞췄다(예: intent가 �
 ## MCP
 | 서버 | 상태 | 쓴 곳 |
 |---|---|---|
-| Context7 (최신 라이브러리 문서) | 연결 설정 초안은 아래. 이 세션에서는 `.kiro/settings/`에 쓰는 것이 권한 규칙으로 막혀 파일을 만들지 못했다. 사용자가 직접 만들거나 허용해야 한다. | `apps/phone`의 Vite 설정이 워크스페이스 TypeScript 패키지(assistant)를 import해서 기본 불러오기(`bundle`)가 실패했고, `--configLoader runner`를 썼다. 이 선택지(`bundle`, `runner`, `native`와 각각의 조건)를 Context7의 Vite 문서로 확인했다. MCP 연결 전이라 Context7의 공개 문서 주소(`context7.com/vitejs/vite/llms.txt?topic=…`)로 조회했다. |
+| Context7 (최신 라이브러리 문서) | 연결됨. `.kiro/settings/mcp.json`(아래). | Vite 설정 불러오기 방식. 아래 "Context7로 확인한 것" |
 | Playwright (브라우저 자동화로 두 화면 테스트) | **[범위 축소]** | 대신 Node 끝에서 끝 테스트(실제 relay + 키오스크 엔진 + 폰 컨트롤러)와 PCT 9번(무작위 동시 입력 뒤 두 화면 상태가 같음)으로 확인했다. |
 
-`.kiro/settings/mcp.json` 초안:
+`.kiro/settings/mcp.json`:
 ```json
 {
   "mcpServers": {
     "context7": {
       "command": "npx",
-      "args": ["-y", "@upstash/context7-mcp@latest"],
-      "env": {},
-      "disabled": false
+      "args": ["-y", "@upstash/context7-mcp"],
+      "disabled": false,
+      "autoApprove": []
     }
   }
 }
 ```
+
+### Context7로 확인한 것
+- **문제:** `apps/phone/vite.config.ts`가 워크스페이스의 TypeScript 패키지(`packages/assistant`, LLM 서버 미들웨어가 `buildPrompt`를 씀)를 import한다. 기본 불러오기로는 `Cannot find module '.../assistant/src/llm'`로 설정을 읽지 못했다.
+- **조회:** Context7 MCP의 `resolve-library-id`("Vite")로 `/vitejs/vite`를 골랐다. 이어서 `query-docs`로 `--configLoader`의 `bundle`, `runner`, `native` 차이를 물었다. 버전은 프로젝트에 맞춰 7을 지정했고, Context7은 v7.3.5 문서를 돌려주었다(설치된 것은 7.3.8).
+- **문서가 말한 것:**
+  - 기본 `bundle`은 esbuild로 설정을 임시 파일 하나로 묶는다. 이 방식은 "모노레포에서 TypeScript 파일을 import할 때 문제가 될 수 있다"고 적혀 있다.
+  - `runner`(실험 기능)는 모듈 러너로 파일을 그때그때 바꾸어 읽는다. 설정 파일 안의 CJS는 지원하지 않는다.
+  - `native`(실험 기능)는 런타임이 직접 읽는다. 설정이 import한 모듈이 바뀌어도 서버가 다시 시작되지 않는다. 그리고 `vite dev`에만 있다.
+  - `vite build`와 `vite preview`도 `--configLoader runner`를 받는다.
+- **반영:** `apps/phone`의 `dev`, `build`, `preview`, `test` 스크립트를 모두 `--configLoader runner`로 두었다. 확장자 없는 import와 개발 서버 자동 재시작이 필요해 `native`는 쓰지 않았다. 설정 파일은 ESM이라 `runner`의 CJS 제약에 걸리지 않는다.
+- **이전 기록 정정:** 이전 판에서는 MCP 연결 전이라 Context7 공개 문서 주소로 조회한 것을 적었다. 이번에는 MCP 도구로 다시 조회해 위 내용을 확인했다.
 
 ## 속성 기반 테스트 (fast-check, 규칙마다 300번)
 설계서: "PCT 9개 + 말로 주문 검사". 모든 속성은 본문이 끝까지 실행된 횟수가 300인지 세어 확인한다. 테스트가 실제로 버그를 잡는지 구현에 일부러 버그를 넣어(돌연변이) 확인했다.
